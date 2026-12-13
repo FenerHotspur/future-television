@@ -158,8 +158,9 @@ private fun SpaceLayer(id: SpaceId, camera: () -> Offset, lite: Boolean, fade: (
             val dy = id.row - c.y
             val ax = abs(dx); val ay = abs(dy)
             val m = min(1.2f, max(ax, ay))
-            translationX = dx * size.width * 0.6f
-            translationY = dy * size.height * 0.66f
+            // Lite has no rotation, so walls must stand further out to show the same thin edge.
+            translationX = dx * size.width * (if (lite) 0.8f else 0.6f)
+            translationY = dy * size.height * (if (lite) 0.84f else 0.66f)
             if (!lite) {
                 rotationY = -dx * 50f
                 rotationX = dy * 36f

@@ -216,7 +216,8 @@ class HorizonController(context: Context, private val launcher: (Intent) -> Bool
                 dk.sefblood.futuretelevision.engine.PlexAccount.save(app, acct.copy(userToken = user, serverName = srv.first, base = srv.second, serverToken = srv.third))
                 main.post { plexLink = null; say("Connected to ${srv.first}"); reload() }
             } catch (e: Exception) {
-                main.post { plexLink = null; say("Plex linking failed: ${e.javaClass.simpleName}") }
+                android.util.Log.w("FT_PLEX", "link failed", e)
+                main.post { plexLink = null; say("Plex linking failed: ${e.message ?: e.javaClass.simpleName}") }
             } finally { linking = false }
         }
     }

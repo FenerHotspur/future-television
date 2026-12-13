@@ -11,7 +11,10 @@ object Http {
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         if (method == "POST") { c.doOutput = true; c.outputStream.use { } }
         try {
-            if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
+            if (c.responseCode !in 200..299) {
+                val body = try { c.errorStream?.bufferedReader()?.readText()?.take(200) } catch (e: Exception) { null }
+                throw java.io.IOException("HTTP ${c.responseCode} $method ${url.substringBefore('?')} ${body ?: ""}")
+            }
             c.inputStream.use { s ->
                 val buf = java.io.ByteArrayOutputStream(); val b = ByteArray(16384); var n: Int
                 while (s.read(b).also { n = it } > 0) { buf.write(b, 0, n); if (buf.size() > maxBytes) break }

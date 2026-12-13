@@ -55,8 +55,14 @@ timeout /t 2 /nobreak >nul
 timeout /t 3 /nobreak >nul
 %S% exec-out screencap -p > test\tv_07_settings_or_live.png
 %S% shell input keyevent 4
+echo --- plex.tv pin from PC >> "%LOG%"
+curl.exe -s -m 10 -X POST -H "Accept: application/json" -H "X-Plex-Product: Future Television" -H "X-Plex-Client-Identifier: horizon-diag" "https://plex.tv/api/v2/pins?strong=false" >> "%LOG%" 2>&1
+echo. >> "%LOG%"
+echo --- local plex server on PC >> "%LOG%"
+curl.exe -s -m 5 http://127.0.0.1:32400/identity >> "%LOG%" 2>&1
+echo. >> "%LOG%"
 echo --- engine/log >> "%LOG%"
-%S% logcat -d -s FT_ENGINE FT_LIVE FT_PERF FT_LAUNCH >> "%LOG%"
+%S% logcat -d -s FT_ENGINE FT_LIVE FT_PERF FT_LAUNCH FT_PLEX AndroidRuntime >> "%LOG%"
 echo --- crash >> "%LOG%"
 %S% logcat -d -b crash -t 60 >> "%LOG%"
 %S% shell pidof dk.sefblood.futuretelevision >> "%LOG%"
