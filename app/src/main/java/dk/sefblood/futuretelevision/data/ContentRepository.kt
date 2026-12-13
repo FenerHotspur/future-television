@@ -138,7 +138,8 @@ object ContentRepository {
             }
             SpaceId.GAMES -> {
                 val games = e.apps.filter { it.isGame }.map { Item("game:${it.pkg}", it.label, "Installed game", "Opens ${it.label}", (it.pkg.hashCode() % 360).toFloat(), ItemKind.APP, prototype = false, act = Act.LaunchApp(it.pkg)) }
-                val extra = (Catalog.emulators + Catalog.cloud).filter { a -> e.firstInstalled(a.pkgs) != null }.map { app(it, e) }
+                val gamePkgs = games.map { it.id.removePrefix("game:") }.toSet()
+                val extra = (Catalog.emulators + Catalog.cloud).filter { a -> e.firstInstalled(a.pkgs)?.let { it !in gamePkgs } == true }.map { app(it, e) }
                 val missingCloud = Catalog.cloud.filter { a -> e.firstInstalled(a.pkgs) == null }.take(2).map {
                     Item("cloud:${it.name}", it.name, "Cloud gaming", "Not installed · needs its own app and account", it.hue, ItemKind.INFO, prototype = false)
                 }

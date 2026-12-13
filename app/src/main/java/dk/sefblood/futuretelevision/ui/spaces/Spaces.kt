@@ -95,7 +95,7 @@ fun greeting(t: Long): String = when (Calendar.getInstance().apply { timeInMilli
 private fun Kicker(title: String, line: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         BasicText(title, style = Ft.Kicker.copy(color = Ft.Ink.copy(alpha = 0.8f)))
-        if (line.isNotEmpty()) BasicText(line, Modifier.width(420.dp), style = Ft.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (line.isNotEmpty()) BasicText(line, Modifier.width(600.dp), style = Ft.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -168,7 +168,7 @@ fun WatchSpace(p: SpaceProps) {
             BasicText(cur.title, style = Ft.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(cur.subtitle, style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        val (start, vis) = window(reel, p.focus?.index, 8)
+        val (start, vis) = window(reel, p.focus?.index, 7)
         Column(Modifier.at(664, 136).width(164.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             vis.forEachIndexed { j, it ->
                 val i = start + j
@@ -196,8 +196,8 @@ fun LiveSpace(p: SpaceProps) {
     val now = rememberMinuteClock()
     Stage {
         Kicker("LIVE", if (p.c.engine.channels.isNotEmpty()) "${p.c.engine.channels.size} channels from your playlists · ${p.c.probe?.inputs?.size ?: 0} TV inputs" else "Your playlists and TV inputs · nothing is simulated", Modifier.at(SX, SY))
-        val (start, vis) = window(p.lane(0), p.focus?.index, 5)
-        Column(Modifier.at(SX, 150).width(300.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val (start, vis) = window(p.lane(0), p.focus?.index, 4)
+        Column(Modifier.at(SX, 146).width(300.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             vis.forEachIndexed { j, it ->
                 val i = start + j
                 val f = p.focused(0, i)
@@ -345,13 +345,13 @@ fun GamesSpace(p: SpaceProps) {
 fun AmbientSpace(p: SpaceProps) {
     Stage {
         Kicker("AMBIENT", "Scenes for the room when idle · ambient video below", Modifier.at(SX, SY))
-        Row(Modifier.at(SX, 418).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(Modifier.at(SX, 436).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             p.lane(1).forEachIndexed { i, it ->
                 val f = p.focused(1, i)
                 BasicText(it.title.uppercase(), Modifier.lift(f, it.hue, 0.6f), style = Ft.Kicker.copy(fontSize = 12.sp, letterSpacing = 3.sp, color = if (f) Ft.Core else Ft.InkDim), maxLines = 1)
             }
         }
-        Row(Modifier.at(SX, 300).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(Modifier.at(SX, 250).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             p.lane(0).forEachIndexed { i, it ->
                 val f = p.focused(0, i)
                 Column(Modifier.width(140.dp).lift(f, it.hue, 1.1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -379,8 +379,8 @@ fun HolteSpace(p: SpaceProps) {
             h == null -> "Installed · opens at its last channel"
             else -> "Connected to Holte Station's remote · ${h.channels.size} channels"
         }, Modifier.at(SX, SY))
-        val (start, vis) = window(list, p.focus?.index, 6)
-        Column(Modifier.at(SX, 140).width(330.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val (start, vis) = window(list, p.focus?.index, 5)
+        Column(Modifier.at(SX, 136).width(330.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             vis.forEachIndexed { j, it ->
                 val i = start + j
                 val f = p.focused(0, i)
@@ -398,7 +398,7 @@ fun HolteSpace(p: SpaceProps) {
         }
         BasicText(
             if (e.config.holteKey == null) "Channel jumps need Holte Station's 4-digit remote code in horizon.txt" else "Paired · HORIZON can tune Holte Station",
-            Modifier.at(SX, 430).width(696.dp), style = Ft.Meta, maxLines = 1,
+            Modifier.at(SX, 446).width(696.dp), style = Ft.Meta, maxLines = 1,
         )
     }
 }
@@ -411,7 +411,7 @@ fun SettingsSpace(p: SpaceProps) {
     val cur = p.current
     Stage {
         Kicker("SETTINGS", "Sources · motion · idle — OK changes a setting", Modifier.at(SX, SY))
-        val (start, vis) = window(p.lane(0), p.focus?.index, 6)
+        val (start, vis) = window(p.lane(0), p.focus?.index, 5)
         Column(Modifier.at(SX, 140).width(380.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             vis.forEachIndexed { j, it ->
                 val i = start + j
