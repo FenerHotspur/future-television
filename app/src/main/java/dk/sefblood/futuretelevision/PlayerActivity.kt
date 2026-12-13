@@ -48,6 +48,12 @@ class PlayerActivity : Activity() {
         val url = intent.getStringExtra(URL) ?: run { finish(); return }
         val p = ExoPlayer.Builder(this).build()
         player = p; view.player = p
+        // Subtitles only in the user's languages; a file's "default" foreign track is not forced on.
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguages("tr", "da", "en")
+            .setIgnoredTextSelectionFlags(androidx.media3.common.C.SELECTION_FLAG_DEFAULT)
+            .setPreferredAudioLanguages("da", "en", "tr")
+            .build()
         p.setMediaItem(MediaItem.fromUri(url))
         val off = intent.getLongExtra(OFFSET, 0L)
         if (off > 0) p.seekTo(off)

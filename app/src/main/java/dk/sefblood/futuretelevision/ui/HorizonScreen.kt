@@ -137,7 +137,8 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
             Compass(s.space, { camera().x }, { camera().y })
         }
         val fav = c.isFavorite(item)
-        DetailLayer(s.overlay == Overlay.DETAIL, item, fav, s.action)
+        val poster = c.engine.plex?.let { px -> px.find(item.id.removePrefix("plex:"))?.let { m -> px.poster(m.thumb) } }?.takeIf { item.id.startsWith("plex:") }
+        DetailLayer(s.overlay == Overlay.DETAIL, item, fav, s.action, poster)
         MenuArc(s.overlay == Overlay.MENU, item, c.lite, fav, s.action)
         IdleLayer(s.idle, c.ambient, c.lite, now)
         WhisperLine(c.whisper)

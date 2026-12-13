@@ -154,7 +154,7 @@ class HorizonController(context: Context, private val launcher: (Intent) -> Bool
                 save("fav2", favorites)
                 say(if (on) "Saved to LIBRARY · Favorites" else "Removed from Favorites")
             }
-            "play" -> if (item.act != null) run(item) else { history = (listOf(item) + history.filter { it.id != item.id }).take(12); save("hist2", history); say("Prototype title · no stream connected") }
+            "play" -> if (item.act != null) { state = state.copy(overlay = dk.sefblood.futuretelevision.domain.Overlay.NONE); run(item) } else { history = (listOf(item) + history.filter { it.id != item.id }).take(12); save("hist2", history); say("Prototype title · no stream connected") }
             "info" -> say(listOf(item.subtitle, item.meta).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { item.title })
             "motion" -> toggleLite()
             "select" -> when (item.kind) {

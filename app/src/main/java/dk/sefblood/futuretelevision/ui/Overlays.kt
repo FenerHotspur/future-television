@@ -49,7 +49,7 @@ private fun fade(visible: Boolean, ms: Int = 300) =
 
 /** Detail: the title steps out of its wall toward you; the room darkens behind it. */
 @Composable
-fun BoxScope.DetailLayer(visible: Boolean, item: Item, isFavorite: Boolean, action: Int) {
+fun BoxScope.DetailLayer(visible: Boolean, item: Item, isFavorite: Boolean, action: Int, poster: String? = null) {
     val p by fade(visible)
     if (p < 0.01f) return
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }.background(Color(0xF502040A)))
@@ -60,6 +60,9 @@ fun BoxScope.DetailLayer(visible: Boolean, item: Item, isFavorite: Boolean, acti
             Box(Modifier.offset(132.dp, 96.dp).width(696.dp).height(240.dp).clip(RoundedCornerShape(3.dp))) {
                 HueArt(item.hue, item.id.hashCode().let { if (it < 0) -it else it }, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC02040A)), startY = 300f)))
+            }
+            if (poster != null) Box(Modifier.offset(668.dp, 76.dp).width(160.dp).height(240.dp).clip(RoundedCornerShape(4.dp))) {
+                dk.sefblood.futuretelevision.ui.components.RemoteImage(poster, item.hue, item.id.hashCode(), Modifier.fillMaxSize())
             }
             Column(Modifier.offset(132.dp, 350.dp).width(696.dp)) {
                 if (item.prototype) BasicText("PROTOTYPE CONTENT · NO STREAM CONNECTED", style = Ft.Meta.copy(color = Ft.Light))
