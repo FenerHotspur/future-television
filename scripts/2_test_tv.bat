@@ -8,6 +8,8 @@ set LOG=%cd%\test\test_log.txt
 set S="%ADB%" -s %TV%
 echo === %DATE% %TIME% === > "%LOG%"
 "%ADB%" connect %TV% >> "%LOG%" 2>&1
+%S% get-state >nul 2>&1
+if errorlevel 1 (echo TV NOT REACHABLE - TV acik mi, ayni Wi-Fi ve ADB hata ayiklama acik mi? >> "%LOG%" & echo === BITTI === >> "%LOG%" & exit /b 2)
 %S% shell getprop ro.product.model >> "%LOG%"
 %S% shell getprop ro.build.version.release >> "%LOG%"
 %S% shell getprop ro.product.cpu.abi >> "%LOG%"

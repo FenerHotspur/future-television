@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("app.cash.paparazzi")
 }
 
 android {
@@ -13,8 +14,8 @@ android {
         applicationId = "dk.sefblood.futuretelevision"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1-horizon"
+        versionCode = 2
+        versionName = "0.2-horizon"
     }
     buildTypes {
         release {

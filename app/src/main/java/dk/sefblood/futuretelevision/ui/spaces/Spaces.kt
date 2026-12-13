@@ -1,19 +1,21 @@
-@file:Suppress("UnusedImport")
 package dk.sefblood.futuretelevision.ui.spaces
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -21,6 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,46 +39,227 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.sefblood.futuretelevision.design.Ft
-import dk.sefblood.futuretelevision.domain.SpaceId
+import dk.sefblood.futuretelevision.domain.Item
 import dk.sefblood.futuretelevision.ui.components.AmbientScene
 import dk.sefblood.futuretelevision.ui.components.HueArt
-import dk.sefblood.futuretelevision.ui.components.ProtoTag
-import dk.sefblood.futuretelevision.ui.components.SpaceHeader
 import dk.sefblood.futuretelevision.ui.components.lift
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
+// ---------- shared ----------
+
+/** All spaces are composed on a fixed 960×540dp stage scaled to the screen: identical on 1080p and 4K. */
+@Composable
+fun Stage(content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val s = min(maxWidth.value / 960f, maxHeight.value / 540f)
+        Box(Modifier.requiredSize(960.dp, 540.dp).graphicsLayer { scaleX = s; scaleY = s }, content = content)
+    }
+}
+
+private fun Modifier.at(x: Int, y: Int) = this.offset(x.dp, y.dp)
 private fun seedOf(id: String) = id.hashCode().let { if (it < 0) -it else it }
+private const val SX = 132 // stage left
+private const val SY = 84  // stage top
 
-/** WATCH — a cinema stage: one title fills the room, the reel waits at the side. */
+@Composable
+fun rememberMinuteClock(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(60_000 - now % 60_000 + 50); now = System.currentTimeMillis() }
+    }
+    return now
+}
+
+fun greeting(t: Long): String = when (Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Good morning"
+    in 12..17 -> "Good afternoon"
+    in 18..22 -> "Good evening"
+    else -> "Quiet hours"
+}
+
+@Composable
+private fun Kicker(title: String, line: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        BasicText(title, style = Ft.Kicker.copy(color = Ft.Ink.copy(alpha = 0.8f)))
+        if (line.isNotEmpty()) BasicText(line, Modifier.width(420.dp), style = Ft.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun Proto(item: Item) = if (item.prototype) "PROTOTYPE · " else ""
+
+// ---------- NOW ----------
+
+/** NOW: the lens. The story you are in sits inside the light; time is a quiet line, not a monument. */
+@Composable
+fun NowSpace(p: SpaceProps) {
+    val now = rememberMinuteClock()
+    val items = p.lane(0)
+    val cont = items[0]
+    Stage {
+        Kicker("NOW", "${greeting(now)} · ${SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(now)}", Modifier.at(SX, SY))
+        // Lens text, centred on the light band.
+        Box(Modifier.at(180, 150).width(600.dp).height(170.dp).background(Brush.radialGradient(listOf(Color(0x8A02040A), Color.Transparent))))
+        Column(Modifier.at(180, 168).width(600.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText("CONTINUE WATCHING", style = Ft.Kicker.copy(color = Ft.Light))
+            Spacer(Modifier.height(6.dp))
+            BasicText(ContentTitle(cont.title), style = Ft.Headline.copy(fontSize = 44.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText("${cont.subtitle} · ${cont.meta}", style = Ft.Body.copy(textAlign = TextAlign.Center), maxLines = 1)
+        }
+        // Three threads on the floor of the room.
+        Row(Modifier.at(SX, 366).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            items.forEachIndexed { i, it ->
+                val f = p.focused(0, i)
+                val (k, v) = when (i) { 0 -> "RESUME" to "Play from 1:14:02"; 1 -> "LIVE" to it.subtitle; else -> "AMBIENT" to it.subtitle }
+                Column(Modifier.width(208.dp).lift(f, if (i == 1) 352f else 215f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (i == 1) { Box(Modifier.size(7.dp).clip(CircleShape).background(Ft.LiveRed)); Spacer(Modifier.width(8.dp)) }
+                        BasicText(k, style = Ft.Kicker.copy(color = if (f) Ft.Light else Ft.InkFaint))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    BasicText(v, style = Ft.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+private fun ContentTitle(t: String) = t.removePrefix("Continue · ")
+
+// ---------- WATCH ----------
+
+/** WATCH: one dominant screen in a dark auditorium; the reel waits at its side. */
 @Composable
 fun WatchSpace(p: SpaceProps) {
     val cur = p.current
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.WATCH)
-        Row(Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 150.dp, bottom = 70.dp)) {
-            Box(Modifier.weight(0.63f).fillMaxHeight()) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp))) {
-                    HueArt(cur.hue, seedOf(cur.id), Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD904060B)), startY = 160f)))
-                    Column(Modifier.align(Alignment.BottomStart).padding(24.dp)) {
-                        if (cur.prototype) ProtoTag()
-                        BasicText(cur.title, style = Ft.Title.copy(fontSize = 34.sp))
-                        BasicText(cur.subtitle, style = Ft.Body)
-                        BasicText(cur.meta.uppercase(), style = Ft.Label)
+    Stage {
+        Kicker("WATCH", "Your screen · ${p.lane(0).size} stories in the reel", Modifier.at(SX, SY))
+        Box(Modifier.at(SX, 136).width(500.dp).height(210.dp).clip(RoundedCornerShape(3.dp))) {
+            HueArt(cur.hue, seedOf(cur.id), Modifier.fillMaxSize())
+        }
+        // Light spill from the screen onto the floor.
+        Box(Modifier.at(SX - 40, 346).width(580.dp).height(40.dp).background(Brush.verticalGradient(listOf(Ft.hue(cur.hue, 0.5f, 0.8f, 0.22f), Color.Transparent))))
+        Column(Modifier.at(SX, 364).width(500.dp)) {
+            BasicText("${Proto(cur)}${cur.meta.uppercase()}", style = Ft.Meta.copy(color = Ft.Light), maxLines = 1)
+            BasicText(cur.title, style = Ft.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(cur.subtitle, style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(Modifier.at(664, 136).width(164.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BasicText("REEL", style = Ft.Kicker)
+            p.lane(0).forEachIndexed { i, it ->
+                val f = p.focused(0, i)
+                Column(Modifier.fillMaxWidth().lift(f, it.hue, 0.5f)) {
+                    BasicText(it.title, style = Ft.Title.copy(fontSize = 16.sp, color = if (f) Ft.Ink else Ft.InkDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Ft.InkGhost)) {
+                        Box(Modifier.fillMaxWidth(0.15f + (seedOf(it.id) % 70) / 100f).fillMaxHeight().background(if (f) Ft.Light else Ft.InkFaint))
                     }
                 }
             }
-            Spacer(Modifier.width(40.dp))
-            Column(Modifier.weight(0.37f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                p.lane(0).forEachIndexed { i, it ->
-                    val f = p.focused(0, i)
-                    Row(Modifier.fillMaxWidth().height(46.dp).lift(f, it.hue, 0.6f), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText("%02d".format(i + 1), Modifier.width(40.dp), style = Ft.Label.copy(color = if (f) Ft.Signal else Ft.InkFaint))
-                        Column(Modifier.weight(1f)) {
-                            BasicText(it.title, style = Ft.Title.copy(fontSize = 20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(2.dp).background(Ft.InkGhost)) {
-                                Box(Modifier.fillMaxWidth(0.15f + (seedOf(it.id) % 70) / 100f).fillMaxHeight().background(Ft.hue(it.hue, 0.5f, 1f, 0.8f)))
+        }
+    }
+}
+
+// ---------- LIVE ----------
+
+/** LIVE: sources on the left; the broadcast dial (drawn by the atmosphere) tells the present minute. */
+@Composable
+fun LiveSpace(p: SpaceProps) {
+    val probe = p.c.probe
+    val now = rememberMinuteClock()
+    Stage {
+        Kicker("LIVE", "What this TV can receive, measured on the device", Modifier.at(SX, SY))
+        Column(Modifier.at(SX, 150).width(300.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            p.lane(0).forEachIndexed { i, it ->
+                val f = p.focused(0, i)
+                Row(Modifier.fillMaxWidth().lift(f, if (it.prototype) 210f else 352f, 0.5f), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (it.prototype) Ft.InkFaint else Ft.LiveRed))
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        BasicText(it.title, style = Ft.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(listOf(it.subtitle, it.meta).filter { s -> s.isNotBlank() }.joinToString(" · "), style = Ft.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        // Dial centre (atmosphere draws the dial at 0.69w, 0.5h = 662, 270).
+        Column(Modifier.at(562, 236).width(200.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(SimpleDateFormat("HH:mm", Locale.ENGLISH).format(now), style = Ft.Headline.copy(fontSize = 36.sp))
+            BasicText("ON AIR · NOW", style = Ft.Kicker.copy(color = Ft.LiveRed, fontSize = 12.sp))
+        }
+        Column(Modifier.at(SX, 420).width(380.dp)) {
+            BasicText(probe?.summary ?: "Scanning TV inputs…", style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText("Nothing here is simulated", style = Ft.Meta, maxLines = 1)
+        }
+    }
+}
+
+// ---------- DISCOVER ----------
+
+private val bodies = listOf(232 to 300, 362 to 222, 482 to 320, 612 to 236, 742 to 306)
+
+/** DISCOVER: unknown stories as bodies in orbit; the focused one comes close enough to see. */
+@Composable
+fun DiscoverSpace(p: SpaceProps) {
+    val signals = p.lane(0)
+    val moods = p.lane(1)
+    val cur = p.current
+    Stage {
+        Kicker("DISCOVER", "Signals from outside your usual orbit", Modifier.at(SX, SY))
+        Column(Modifier.at(SX, 128).width(420.dp)) {
+            BasicText(if (p.focus?.lane == 1) "FILTER" else "${Proto(cur)}${cur.meta.uppercase()}", style = Ft.Meta.copy(color = Ft.Light), maxLines = 1)
+            BasicText(cur.title, style = Ft.Headline.copy(fontSize = 34.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(if (p.focus?.lane == 1) cur.meta else cur.subtitle, style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        signals.forEachIndexed { i, it ->
+            val f = p.focused(0, i)
+            val d by animateFloatAsState(if (f) 1f else 0f, tween(Ft.FOCUS_MS, easing = Ft.Glide), label = "body")
+            val (x, y) = bodies[i % bodies.size]
+            val size = 40f + 56f * d
+            Box(
+                Modifier.at(x - 48, y - 48).size(96.dp).graphicsLayer {
+                    val s = size / 96f; scaleX = s; scaleY = s; alpha = 0.6f + 0.4f * d
+                }.clip(CircleShape),
+            ) { HueArt(it.hue, seedOf(it.id), Modifier.fillMaxSize()) }
+            if (d > 0.05f) Box(Modifier.at(x - 70, y + 54).width(140.dp).height(2.dp).graphicsLayer { alpha = d }
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, Ft.Core, Color.Transparent))))
+        }
+        Row(Modifier.at(SX, 420).width(696.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            moods.forEachIndexed { i, it ->
+                val f = p.focused(1, i)
+                BasicText(it.title.uppercase(), Modifier.lift(f, 215f, 0.6f), style = Ft.Kicker.copy(fontSize = 15.sp, color = if (f) Ft.Core else Ft.InkDim))
+            }
+        }
+    }
+}
+
+// ---------- LIBRARY ----------
+
+/** LIBRARY: three strata of an archive, each line a slit of light. */
+@Composable
+fun LibrarySpace(p: SpaceProps) {
+    val total = p.spec.lanes.sumOf { l -> l.items.count { it.actionable } }
+    Stage {
+        Kicker("LIBRARY", "$total kept · stored on this TV only", Modifier.at(SX, SY))
+        Row(Modifier.at(SX, 150).width(696.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+            p.spec.lanes.forEachIndexed { li, lane ->
+                val active = p.focus?.lane == li
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BasicText(lane.label.uppercase(), style = Ft.Kicker.copy(color = if (active) Ft.Light else Ft.InkFaint))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(if (active) Ft.Light else Ft.InkGhost, Color.Transparent))))
+                    lane.items.take(5).forEachIndexed { i, it ->
+                        val f = p.focused(li, i)
+                        Row(Modifier.fillMaxWidth().lift(f, 215f, 0.5f), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(3.dp).height(30.dp).background(if (it.actionable) Ft.hue(it.hue, 0.4f, 1f, if (f) 1f else 0.5f) else Ft.InkGhost))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                BasicText(it.title, style = Ft.Title.copy(fontSize = 18.sp, color = if (it.actionable) Ft.Ink else Ft.InkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                BasicText(it.meta.ifBlank { it.subtitle }, style = Ft.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -81,212 +269,116 @@ fun WatchSpace(p: SpaceProps) {
     }
 }
 
-/** LIVE — a time ribbon over the sources this TV actually reports. */
-@Composable
-fun LiveSpace(p: SpaceProps) {
-    val probe = p.c.probe
-    val now = rememberMinuteClock()
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.LIVE)
-        // Time ribbon
-        Box(Modifier.fillMaxWidth().padding(start = 64.dp, end = 64.dp, top = 150.dp).height(28.dp)) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(Ft.InkGhost))
-            val half = 30 * 60_000L
-            val base = now - now % half
-            Row(Modifier.fillMaxWidth()) {
-                for (k in 0..4) BasicText(SimpleDateFormat("HH:mm", Locale.ENGLISH).format(base + k * half), Modifier.weight(1f), style = Ft.Label)
-            }
-            val frac = ((now - base).toFloat() / (half * 5)).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth(frac.coerceAtLeast(0.001f)).align(Alignment.BottomStart).height(2.dp).background(Ft.Signal))
-        }
-        Row(Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 206.dp, bottom = 80.dp)) {
-            Column(Modifier.weight(0.55f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                p.lane(0).forEachIndexed { i, it ->
-                    val f = p.focused(0, i)
-                    Row(Modifier.fillMaxWidth().height(60.dp).lift(f, it.hue, 0.6f), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (it.prototype) Ft.InkGhost else Ft.hue(it.hue, 0.6f, 1f)))
-                        Spacer(Modifier.width(18.dp))
-                        Column {
-                            BasicText(it.title, style = Ft.Title.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            BasicText(listOf(it.subtitle, it.meta).filter { s -> s.isNotBlank() }.joinToString(" · "), style = Ft.Body.copy(fontSize = 16.sp), maxLines = 1)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.width(48.dp))
-            Column(Modifier.weight(0.45f)) {
-                BasicText("DEVICE CHECK", style = Ft.Label)
-                Spacer(Modifier.height(10.dp))
-                BasicText(probe?.summary ?: "Scanning TV inputs…", style = Ft.Title.copy(fontSize = 22.sp))
-                Spacer(Modifier.height(12.dp))
-                BasicText("Inputs reported: ${probe?.inputs?.size ?: "–"}", style = Ft.Body)
-                BasicText("EPG permission: ${when (probe?.epgPermission) { true -> "granted"; false -> "not granted"; null -> "–" }}", style = Ft.Body)
-                Spacer(Modifier.height(16.dp))
-                BasicText("Channels appear here only when this TV allows TvProvider access, or when you add an M3U list. Nothing is simulated.", style = Ft.Body.copy(fontSize = 16.sp, color = Ft.InkFaint))
-            }
-        }
-    }
-}
+// ---------- GAMES ----------
 
-/** DISCOVER — a constellation on an arc; the focused signal steps forward. */
-@Composable
-fun DiscoverSpace(p: SpaceProps) {
-    val signals = p.lane(0)
-    val moods = p.lane(1)
-    val cur = p.current
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.DISCOVER)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 80.dp).padding(top = 150.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            signals.forEachIndexed { i, it ->
-                val mid = (signals.size - 1) / 2f
-                val dy = ((i - mid) * (i - mid) * 14f).dp
-                val f = p.focused(0, i)
-                Box(Modifier.offset(y = dy).size(124.dp).lift(f, it.hue, 1.6f).clip(CircleShape)) {
-                    HueArt(it.hue, seedOf(it.id), Modifier.fillMaxSize())
-                }
-            }
-        }
-        Column(Modifier.align(Alignment.Center).padding(top = 150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (p.focus?.lane == 1) {
-                BasicText(cur.title, style = Ft.Title)
-                BasicText(cur.meta, style = Ft.Body)
-            } else {
-                if (cur.prototype) ProtoTag()
-                BasicText(cur.title, style = Ft.Title.copy(fontSize = 32.sp))
-                BasicText(cur.subtitle, style = Ft.Body)
-            }
-        }
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp), horizontalArrangement = Arrangement.spacedBy(46.dp)) {
-            moods.forEachIndexed { i, it ->
-                val f = p.focused(1, i)
-                BasicText(it.title, Modifier.lift(f, it.hue, 0.8f), style = Ft.Title.copy(fontSize = 22.sp, color = if (f) Ft.Signal else Ft.InkDim))
-            }
-        }
-    }
-}
-
-/** LIBRARY — three quiet shelves. */
-@Composable
-fun LibrarySpace(p: SpaceProps) {
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.LIBRARY)
-        Row(Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 160.dp, bottom = 80.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-            p.spec.lanes.forEachIndexed { li, lane ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicText(lane.label.uppercase(), style = Ft.Label.copy(color = if (p.focus?.lane == li) Ft.Signal else Ft.InkFaint))
-                    Spacer(Modifier.height(6.dp))
-                    lane.items.take(6).forEachIndexed { i, it ->
-                        val f = p.focused(li, i)
-                        Column(Modifier.fillMaxWidth().lift(f, it.hue, 0.6f)) {
-                            BasicText(it.title, style = Ft.Title.copy(fontSize = 21.sp, color = if (it.actionable) Ft.Ink else Ft.InkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            BasicText(it.meta.ifBlank { it.subtitle }, style = Ft.Body.copy(fontSize = 15.sp), maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** GAMES — cartridge spines; honest about what is local, what needs a service. */
+/** GAMES: cartridges standing on an arena ring; the ring turns to bring the focused one forward. */
 @Composable
 fun GamesSpace(p: SpaceProps) {
+    val items = p.lane(0)
     val cur = p.current
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.GAMES)
-        Row(Modifier.align(Alignment.Center).padding(bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.Bottom) {
-            p.lane(0).forEachIndexed { i, it ->
-                val f = p.focused(0, i)
+    val fIndex = p.focus?.index ?: 0
+    val turn by animateFloatAsState(fIndex.toFloat(), tween(420, easing = Ft.Glide), label = "ring")
+    Stage {
+        Kicker("GAMES", "Local first · cloud only when a service is connected", Modifier.at(SX, SY))
+        val cx = 480f; val baseY = 398f; val rx = 300f
+        items.forEachIndexed { i, it ->
+            val a = (i - turn) * 0.62f
+            val depth = cos(a) // 1 = front
+            if (depth > -0.1f) {
+                val x = cx + rx * sin(a)
+                val s = 0.62f + 0.38f * ((depth + 1f) / 2f)
+                val front = abs(i - turn) < 0.5f
                 Box(
-                    Modifier.width(88.dp).height(250.dp).lift(f, it.hue, 1.3f).clip(RoundedCornerShape(5.dp))
-                        .background(Brush.verticalGradient(listOf(Ft.hue(it.hue, 0.55f, 0.55f), Ft.hue(it.hue, 0.6f, 0.14f), Color(0xFF080B12)))),
+                    Modifier.at((x - 44).toInt(), (baseY - 236).toInt()).width(88.dp).height(236.dp)
+                        .graphicsLayer {
+                            scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            alpha = (0.35f + 0.65f * depth).coerceIn(0f, 1f)
+                        }
+                        .lift(front && p.focus != null, 172f, 0.6f)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Brush.verticalGradient(listOf(Ft.hue(it.hue - 30f, 0.45f, 0.55f), Ft.hue(it.hue - 30f, 0.55f, 0.14f), Color(0xFF060A0E)))),
                 ) {
                     BasicText(
                         it.title.uppercase(),
                         Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer { rotationZ = -90f },
-                        style = Ft.Label.copy(color = Ft.Ink, fontSize = 17.sp, letterSpacing = 5.sp),
+                        style = Ft.Kicker.copy(color = Ft.Ink, fontSize = 16.sp),
                     )
                 }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(cur.subtitle, style = Ft.Title.copy(fontSize = 24.sp))
-            BasicText(cur.meta, style = Ft.Body.copy(color = if (cur.meta.startsWith("PROTOTYPE")) Ft.Signal else Ft.InkDim))
+        Column(Modifier.at(SX, 430).width(696.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(cur.subtitle, style = Ft.Title, maxLines = 1)
+            BasicText(cur.meta, style = Ft.Meta.copy(color = if (cur.meta.startsWith("PROTOTYPE")) Ft.Light else Ft.InkFaint), maxLines = 1)
         }
     }
 }
 
-/** AMBIENT — the room itself becomes the content. */
+// ---------- AMBIENT ----------
+
+/** AMBIENT: the room itself becomes the content; the choice is four small lenses. */
 @Composable
 fun AmbientSpace(p: SpaceProps) {
-    val cur = p.current
-    Box(Modifier.fillMaxSize()) {
-        AmbientScene(cur.id, animate = p.focus != null && !p.lite)
-        SpaceHeader(SpaceId.AMBIENT)
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 78.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+    Stage {
+        Kicker("AMBIENT", "Choose the light the room returns to when idle", Modifier.at(SX, SY))
+        Row(Modifier.at(SX, 348).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             p.lane(0).forEachIndexed { i, it ->
                 val f = p.focused(0, i)
-                Column(Modifier.lift(f, it.hue, 1.2f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(84.dp).clip(CircleShape)) { AmbientScene(it.id, animate = false) }
+                Column(Modifier.width(140.dp).lift(f, it.hue, 1.1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(64.dp).clip(CircleShape)) { AmbientScene(it.id, animate = false) }
                     Spacer(Modifier.height(10.dp))
-                    BasicText(it.title, style = Ft.Body.copy(color = Ft.Ink, fontSize = 17.sp))
-                    BasicText(it.meta, style = Ft.Label.copy(fontSize = 12.sp, color = if (it.meta == "Active") Ft.Signal else Ft.InkFaint))
+                    BasicText(it.title, style = Ft.Title.copy(fontSize = 17.sp), maxLines = 1)
+                    BasicText(it.meta.uppercase(), style = Ft.Meta.copy(fontSize = 12.sp, color = if (it.meta == "Active") Ft.Light else Ft.InkFaint), maxLines = 1)
                 }
             }
         }
     }
 }
 
-/** MY SPACE — personal, local-first tokens. */
+// ---------- MY SPACE ----------
+
+/** MY SPACE: you, under a single light; four quiet tokens around you. */
 @Composable
 fun MySpace(p: SpaceProps) {
     val cur = p.current
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.MYSPACE)
-        Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(54.dp)) {
+    Stage {
+        Kicker("MY SPACE", "Local profile · nothing leaves this TV", Modifier.at(SX, SY))
+        Box(Modifier.at(430, 136).size(100.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Ft.hue(275f, 0.25f, 0.95f), Ft.hue(275f, 0.5f, 0.25f), Ft.hue(275f, 0.6f, 0.08f)))))
+        BasicText("You", Modifier.at(380, 244).width(200.dp), style = Ft.Title.copy(textAlign = TextAlign.Center))
+        Row(Modifier.at(SX, 310).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             p.lane(0).forEachIndexed { i, it ->
                 val f = p.focused(0, i)
-                Column(Modifier.width(140.dp).lift(f, it.hue, 1.2f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.size(104.dp).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Ft.hue(it.hue, 0.45f, 0.75f), Ft.hue(it.hue, 0.6f, 0.12f)))),
-                    ) {
-                        BasicText(it.title.take(1), Modifier.align(Alignment.Center), style = Ft.Display.copy(letterSpacing = 0.sp))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    BasicText(it.title, style = Ft.Title.copy(fontSize = 20.sp), textAlign = TextAlign.Center)
-                    BasicText(it.subtitle, style = Ft.Body.copy(fontSize = 16.sp))
+                Column(Modifier.width(150.dp).lift(f, 275f, 1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText(it.title.uppercase(), style = Ft.Kicker.copy(fontSize = 13.sp, color = if (f) Ft.Light else Ft.InkFaint), maxLines = 1)
+                    Spacer(Modifier.height(4.dp))
+                    BasicText(it.subtitle, style = Ft.Title.copy(fontSize = 19.sp), maxLines = 1)
                 }
             }
         }
-        BasicText(cur.meta, Modifier.align(Alignment.BottomCenter).padding(bottom = 78.dp), style = Ft.Body)
+        BasicText(cur.meta, Modifier.at(SX, 412).width(696.dp), style = Ft.Body.copy(textAlign = TextAlign.Center), maxLines = 1)
     }
 }
 
-/** SETTINGS — a calm list with an explanation pane. */
+// ---------- SETTINGS ----------
+
+/** SETTINGS: words on a calm plane; the right side explains the focused control. */
 @Composable
 fun SettingsSpace(p: SpaceProps) {
     val cur = p.current
-    Box(Modifier.fillMaxSize()) {
-        SpaceHeader(SpaceId.SETTINGS)
-        Row(Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 170.dp, bottom = 80.dp)) {
-            Column(Modifier.weight(0.55f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                p.lane(0).forEachIndexed { i, it ->
-                    val f = p.focused(0, i)
-                    Row(Modifier.fillMaxWidth().height(54.dp).lift(f, it.hue, 0.5f), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(it.title, Modifier.weight(1f), style = Ft.Title.copy(fontSize = 23.sp))
-                        BasicText(it.subtitle, Modifier.weight(1f), style = Ft.Body.copy(color = if (f) Ft.Signal else Ft.InkDim, fontSize = 17.sp), textAlign = TextAlign.End, maxLines = 2)
-                    }
+    Stage {
+        Kicker("SETTINGS", "OK changes the focused setting", Modifier.at(SX, SY))
+        Column(Modifier.at(SX, 150).width(360.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            p.lane(0).forEachIndexed { i, it ->
+                val f = p.focused(0, i)
+                Column(Modifier.fillMaxWidth().lift(f, 215f, 0.4f)) {
+                    BasicText(it.title, style = Ft.Title, maxLines = 1)
+                    BasicText(it.subtitle, style = Ft.Meta.copy(color = if (f) Ft.Light else Ft.InkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.width(56.dp))
-            Column(Modifier.weight(0.45f).padding(top = 6.dp)) {
-                BasicText(cur.title.uppercase(), style = Ft.Label)
-                Spacer(Modifier.height(10.dp))
-                BasicText(cur.meta, style = Ft.Body.copy(fontSize = 21.sp, color = Ft.Ink))
-                Spacer(Modifier.height(10.dp))
-                BasicText("OK changes the setting.", style = Ft.Body.copy(fontSize = 16.sp, color = Ft.InkFaint))
-            }
+        }
+        Column(Modifier.at(540, 150).width(288.dp)) {
+            BasicText(cur.title.uppercase(), style = Ft.Kicker)
+            Spacer(Modifier.height(10.dp))
+            BasicText(cur.meta, style = Ft.Body.copy(color = Ft.Ink, fontSize = 19.sp))
         }
     }
 }

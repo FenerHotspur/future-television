@@ -6,20 +6,26 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.sefblood.futuretelevision.R
 
+/** HORIZON 0.2 design tokens: deep night field, ice-blue light, one warm exception (LIVE). */
 object Ft {
-    // Colour: deep night field, one warm "signal" light. No neon.
-    val Void = Color(0xFF04060B)
-    val Deep = Color(0xFF0A0F1C)
-    val Ink = Color(0xFFEDEFF5)
-    val InkDim = Color(0xB3EDEFF5)
-    val InkFaint = Color(0x59EDEFF5)
-    val InkGhost = Color(0x26EDEFF5)
-    val Signal = Color(0xFFFFC98A)
+    val Void = Color(0xFF02040A)
+    val Deep = Color(0xFF050A18)
+    val Night = Color(0xFF0B1634)
+    val Ink = Color(0xFFEAF0FF)
+    val InkDim = Color(0xBFEAF0FF)
+    val InkFaint = Color(0x6BEAF0FF)
+    val InkGhost = Color(0x24EAF0FF)
+    val Light = Color(0xFF8CC0FF)   // the "signal" light of the environment
+    val Core = Color(0xFFF4F9FF)
+    val LiveRed = Color(0xFFFF5D62)
+    val Signal = Light
 
-    fun hue(h: Float, s: Float = 0.55f, v: Float = 0.9f, a: Float = 1f) = Color.hsv(((h % 360f) + 360f) % 360f, s, v, a)
+    fun hue(h: Float, s: Float = 0.55f, v: Float = 0.9f, a: Float = 1f) =
+        Color.hsv(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f), a.coerceIn(0f, 1f))
 
     val Jost = FontFamily(
         Font(R.font.jost_light, FontWeight.Light),
@@ -27,16 +33,22 @@ object Ft {
         Font(R.font.jost_medium, FontWeight.Medium),
     )
 
-    // Type scale for 10-foot viewing (1080p canvas = 960x540dp). Smallest text is 15sp.
-    val Hero = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Light, fontSize = 104.sp, color = Ink, letterSpacing = (-2).sp)
-    val Display = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Light, fontSize = 44.sp, color = Ink, letterSpacing = 8.sp)
-    val Title = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Normal, fontSize = 28.sp, color = Ink)
-    val Body = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Light, fontSize = 19.sp, color = InkDim)
-    val Label = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = InkFaint, letterSpacing = 3.sp)
+    // Typography (1080p canvas = 960x540dp). One hero per screen, everything else quiet. Min 14sp.
+    val Headline = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Light, fontSize = 40.sp, color = Ink, letterSpacing = 0.5.sp)
+    val Title = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Normal, fontSize = 22.sp, color = Ink)
+    val Body = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Light, fontSize = 17.sp, color = InkDim)
+    val Meta = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Normal, fontSize = 14.sp, color = InkFaint, letterSpacing = 1.5.sp)
+    val Kicker = TextStyle(fontFamily = Jost, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = InkFaint, letterSpacing = 5.sp)
+    val Label = Kicker
 
-    // Motion: one easing, a few purposeful durations.
-    val Glide = CubicBezierEasing(0.22f, 0.8f, 0.2f, 1f)
-    const val TRAVEL_MS = 620
+    // TV safe area (5% overscan) and the central stage that neighbour portals never cover.
+    val SafeX = 52.dp
+    val SafeY = 32.dp
+    val StageX = 132.dp
+    val StageY = 70.dp
+
+    val Glide = CubicBezierEasing(0.2f, 0.78f, 0.18f, 1f)
+    const val TRAVEL_MS = 680
     const val TRAVEL_LITE_MS = 320
-    const val FOCUS_MS = 240
+    const val FOCUS_MS = 220
 }

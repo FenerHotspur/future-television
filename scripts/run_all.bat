@@ -8,4 +8,5 @@ where git >nul 2>&1 && if not exist .git (git init -q && git add -A && git -c us
 call "%~dp01_build.bat"
 if errorlevel 1 (echo BUILD FAILED> test\DONE.txt & exit /b 1)
 call "%~dp02_test_tv.bat"
+if errorlevel 1 (echo TV NOT REACHABLE> test\DONE.txt & exit /b 2)
 echo OK> test\DONE.txt

@@ -21,7 +21,7 @@ data class Whisper(val text: String, val stamp: Long)
 
 /** Single owner of UI state. Survives nothing on purpose except prefs: simple and leak-free. */
 class HorizonController(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("ft", Context.MODE_PRIVATE)
+    private val prefs = (context.applicationContext ?: context).getSharedPreferences("ft", Context.MODE_PRIVATE)
 
     var state by mutableStateOf(NavState()); private set
     var lite by mutableStateOf(prefs.getBoolean("lite", false)); private set
@@ -33,6 +33,22 @@ class HorizonController(context: Context) {
     var whisper by mutableStateOf<Whisper?>(null); private set
     var lastInputAt by mutableLongStateOf(SystemClock.uptimeMillis()); private set
     var idleMs = 90_000L
+
+    /** One line a neighbour shows through its portal. */
+    fun portalHint(id: SpaceId): String = when (id) {
+        SpaceId.NOW -> "${ContentRepository.titles[0].title} · 38 min left"
+        SpaceId.WATCH -> "${ContentRepository.titles[0].title} · 6 in the reel"
+        SpaceId.LIVE -> probe?.summary ?: "Scanning TV inputs…"
+        SpaceId.DISCOVER -> "5 new signals"
+        SpaceId.LIBRARY -> "${favorites.size} favorites · ${history.size} in history"
+        SpaceId.GAMES -> "5 ways to play"
+        SpaceId.AMBIENT -> (ContentRepository.scenes.firstOrNull { it.id == ambient } ?: ContentRepository.scenes.first()).name
+        SpaceId.MYSPACE -> "Local profile"
+        SpaceId.SETTINGS -> if (lite) "Motion · Lite" else "Motion · Full"
+    }
+
+    /** For rendered previews only. */
+    internal fun previewState(s: NavState) { state = s }
 
     private fun inputs() = SpaceInputs(favorites, history, lite, idleEnabled, ambient, probe)
     fun spec(id: SpaceId): SpaceSpec = ContentRepository.spec(id, inputs())
