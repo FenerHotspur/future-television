@@ -116,7 +116,9 @@ fun NowSpace(p: SpaceProps) {
         Row(Modifier.at(SX, 366).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             items.forEachIndexed { i, it ->
                 val f = p.focused(0, i)
-                val (k, v) = when (i) { 0 -> "RESUME" to "Play from 1:14:02"; 1 -> "LIVE" to it.subtitle; else -> "AMBIENT" to it.subtitle }
+                val probe = p.c.probe
+                val live = probe?.let { pr -> "${pr.inputs.size} inputs · " + (pr.channelCount?.let { n -> "$n channels" } ?: "channels locked") } ?: "Scanning…"
+                val (k, v) = when (i) { 0 -> "RESUME" to "Play from 1:14:02"; 1 -> "LIVE" to live; else -> "AMBIENT" to it.subtitle }
                 Column(Modifier.width(208.dp).lift(f, if (i == 1) 352f else 215f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (i == 1) { Box(Modifier.size(7.dp).clip(CircleShape).background(Ft.LiveRed)); Spacer(Modifier.width(8.dp)) }
@@ -143,8 +145,6 @@ fun WatchSpace(p: SpaceProps) {
         Box(Modifier.at(SX, 136).width(500.dp).height(210.dp).clip(RoundedCornerShape(3.dp))) {
             HueArt(cur.hue, seedOf(cur.id), Modifier.fillMaxSize())
         }
-        // Light spill from the screen onto the floor.
-        Box(Modifier.at(SX - 40, 346).width(580.dp).height(40.dp).background(Brush.verticalGradient(listOf(Ft.hue(cur.hue, 0.5f, 0.8f, 0.22f), Color.Transparent))))
         Column(Modifier.at(SX, 364).width(500.dp)) {
             BasicText("${Proto(cur)}${cur.meta.uppercase()}", style = Ft.Meta.copy(color = Ft.Light), maxLines = 1)
             BasicText(cur.title, style = Ft.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -211,7 +211,7 @@ fun DiscoverSpace(p: SpaceProps) {
     val cur = p.current
     Stage {
         Kicker("DISCOVER", "Signals from outside your usual orbit", Modifier.at(SX, SY))
-        Column(Modifier.at(SX, 128).width(420.dp)) {
+        Column(Modifier.at(SX, 142).width(420.dp)) {
             BasicText(if (p.focus?.lane == 1) "FILTER" else "${Proto(cur)}${cur.meta.uppercase()}", style = Ft.Meta.copy(color = Ft.Light), maxLines = 1)
             BasicText(cur.title, style = Ft.Headline.copy(fontSize = 34.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(if (p.focus?.lane == 1) cur.meta else cur.subtitle, style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -229,10 +229,10 @@ fun DiscoverSpace(p: SpaceProps) {
             if (d > 0.05f) Box(Modifier.at(x - 70, y + 54).width(140.dp).height(2.dp).graphicsLayer { alpha = d }
                 .background(Brush.horizontalGradient(listOf(Color.Transparent, Ft.Core, Color.Transparent))))
         }
-        Row(Modifier.at(SX, 420).width(696.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.at(SX, 412).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             moods.forEachIndexed { i, it ->
                 val f = p.focused(1, i)
-                BasicText(it.title.uppercase(), Modifier.lift(f, 215f, 0.6f), style = Ft.Kicker.copy(fontSize = 15.sp, color = if (f) Ft.Core else Ft.InkDim))
+                BasicText(it.title.uppercase(), Modifier.lift(f, 215f, 0.6f), style = Ft.Kicker.copy(fontSize = 13.sp, letterSpacing = 3.sp, color = if (f) Ft.Core else Ft.InkDim))
             }
         }
     }
@@ -280,7 +280,11 @@ fun GamesSpace(p: SpaceProps) {
     val turn by animateFloatAsState(fIndex.toFloat(), tween(420, easing = Ft.Glide), label = "ring")
     Stage {
         Kicker("GAMES", "Local first · cloud only when a service is connected", Modifier.at(SX, SY))
-        val cx = 480f; val baseY = 398f; val rx = 300f
+        Column(Modifier.at(SX, 140).width(360.dp)) {
+            BasicText(cur.subtitle, style = Ft.Title, maxLines = 1)
+            BasicText(cur.meta, style = Ft.Meta.copy(color = if (cur.meta.startsWith("PROTOTYPE")) Ft.Light else Ft.InkFaint), maxLines = 2)
+        }
+        val cx = 480f; val baseY = 410f; val rx = 300f
         items.forEachIndexed { i, it ->
             val a = (i - turn) * 0.62f
             val depth = cos(a) // 1 = front
@@ -289,7 +293,7 @@ fun GamesSpace(p: SpaceProps) {
                 val s = 0.62f + 0.38f * ((depth + 1f) / 2f)
                 val front = abs(i - turn) < 0.5f
                 Box(
-                    Modifier.at((x - 44).toInt(), (baseY - 236).toInt()).width(88.dp).height(236.dp)
+                    Modifier.at((x - 40).toInt(), (baseY - 200).toInt()).width(80.dp).height(200.dp)
                         .graphicsLayer {
                             scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                             alpha = (0.35f + 0.65f * depth).coerceIn(0f, 1f)
@@ -305,10 +309,6 @@ fun GamesSpace(p: SpaceProps) {
                     )
                 }
             }
-        }
-        Column(Modifier.at(SX, 430).width(696.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(cur.subtitle, style = Ft.Title, maxLines = 1)
-            BasicText(cur.meta, style = Ft.Meta.copy(color = if (cur.meta.startsWith("PROTOTYPE")) Ft.Light else Ft.InkFaint), maxLines = 1)
         }
     }
 }

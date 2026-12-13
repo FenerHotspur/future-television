@@ -26,6 +26,7 @@ import dk.sefblood.futuretelevision.design.Ft
 import dk.sefblood.futuretelevision.domain.SpaceId
 import dk.sefblood.futuretelevision.ui.components.AmbientScene
 import dk.sefblood.futuretelevision.ui.components.drawHueArt
+import dk.sefblood.futuretelevision.ui.components.softEllipse
 import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
@@ -76,15 +77,15 @@ fun DrawScope.drawLens(glow: Float, drift: Float) {
             tl, Size(ow, oh), style = Stroke(1.6.dp.toPx()),
         )
     }
-    // The horizon streaks: the signature light of HORIZON.
-    for ((dy, len, a) in listOf(Triple(0f, 0.34f, 1f), Triple(-band * 0.55f, 0.16f, 0.45f), Triple(band * 0.55f, 0.16f, 0.45f))) {
+    // The horizon streak: the signature light of HORIZON, resting on the lower lip of the lens.
+    for ((dy, len, a) in listOf(Triple(band * 0.86f, 0.3f, 1f))) {
         val y = hy + dy; val half = w * len * (0.8f + 0.2f * glow)
         drawLine(
             Brush.horizontalGradient(listOf(Color.Transparent, Ft.Light.copy(alpha = 0.6f * a * g), Ft.Core.copy(alpha = a * g), Ft.Light.copy(alpha = 0.6f * a * g), Color.Transparent), startX = w / 2f - half, endX = w / 2f + half),
             Offset(w / 2f - half, y), Offset(w / 2f + half, y), 1.4.dp.toPx(),
         )
     }
-    drawOval(Brush.radialGradient(listOf(Ft.Light.copy(alpha = 0.10f * g), Color.Transparent), Offset(w / 2f, h * 0.84f), w * 0.4f), Offset(w * 0.1f, h * 0.72f), Size(w * 0.8f, h * 0.24f))
+    softEllipse(Offset(w / 2f, hy + band), w * 0.36f, h * 0.05f, Ft.Light.copy(alpha = 0.22f * g))
 }
 
 /** WATCH: a dark auditorium, ceiling light converging on one screen. */
@@ -98,7 +99,7 @@ fun DrawScope.drawTheatre() {
             Offset(x0, 0f), Offset(x1, h * 0.15f), 2.5.dp.toPx(), cap = StrokeCap.Round,
         )
     }
-    drawOval(Brush.radialGradient(listOf(Ft.hue(240f, 0.4f, 0.8f, 0.16f), Color.Transparent), Offset(w * 0.42f, h * 0.84f), w * 0.5f), Offset(-w * 0.1f, h * 0.7f), Size(w * 1.05f, h * 0.3f))
+    softEllipse(Offset(w * 0.4f, h * 0.68f), w * 0.42f, h * 0.12f, Ft.hue(240f, 0.4f, 0.8f, 0.16f))
 }
 
 /** LIVE: a broadcast dial; the red hand is the present minute. */
@@ -161,9 +162,9 @@ fun DrawScope.drawArchive() {
 fun DrawScope.drawArena() {
     val w = size.width; val h = size.height
     drawRect(Brush.verticalGradient(listOf(Color(0xFF02100F), Ft.Void)))
-    val c = Offset(w / 2f, h * 0.72f); val rw = w * 0.8f; val rh = h * 0.22f
+    val c = Offset(w / 2f, h * 0.76f); val rw = w * 0.78f; val rh = h * 0.18f
     val tl = Offset(c.x - rw / 2f, c.y - rh / 2f)
-    drawOval(Brush.radialGradient(listOf(Ft.hue(172f, 0.6f, 0.7f, 0.18f), Color.Transparent), c, rw / 2f), tl, Size(rw, rh))
+    softEllipse(c, rw / 2f, rh / 2f, Ft.hue(172f, 0.6f, 0.7f, 0.2f))
     drawOval(Ft.hue(172f, 0.5f, 1f, 0.12f), tl, Size(rw, rh), style = Stroke(16.dp.toPx()))
     drawOval(Ft.hue(172f, 0.35f, 1f, 0.8f), tl, Size(rw, rh), style = Stroke(1.5.dp.toPx()))
 }
@@ -176,7 +177,7 @@ fun DrawScope.drawPortraitLight() {
         moveTo(w * 0.47f, 0f); lineTo(w * 0.24f, h * 0.8f); lineTo(w * 0.76f, h * 0.8f); lineTo(w * 0.53f, 0f); close()
     }
     drawPath(p, Brush.verticalGradient(listOf(Ft.hue(275f, 0.3f, 1f, 0.12f), Color.Transparent), endY = h * 0.8f))
-    drawOval(Brush.radialGradient(listOf(Ft.hue(275f, 0.3f, 1f, 0.2f), Color.Transparent), Offset(w / 2f, h * 0.8f), w * 0.28f), Offset(w * 0.22f, h * 0.74f), Size(w * 0.56f, h * 0.12f))
+    softEllipse(Offset(w / 2f, h * 0.8f), w * 0.3f, h * 0.06f, Ft.hue(275f, 0.3f, 1f, 0.22f))
 }
 
 /** SETTINGS: a calm plane with two hairlines; nothing competes with the words. */

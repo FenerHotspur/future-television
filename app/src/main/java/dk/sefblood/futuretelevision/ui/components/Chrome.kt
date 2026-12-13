@@ -46,10 +46,8 @@ import java.util.Locale
  */
 @Composable
 fun BoxScope.Compass(space: SpaceId, camX: () -> Float, camY: () -> Float) {
-    Row(Modifier.align(Alignment.BottomEnd).padding(end = 140.dp, bottom = 74.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(space.title, Modifier.width(110.dp), style = Ft.Kicker.copy(fontSize = 12.sp, color = Ft.InkDim, textAlign = TextAlign.End), maxLines = 1)
-        Spacer(Modifier.width(12.dp))
-        Canvas(Modifier.size(34.dp)) {
+    Row(Modifier.align(Alignment.TopEnd).padding(end = 196.dp, top = 86.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(26.dp)) {
             val step = size.width / 2f
             for (r in 0..2) for (c in 0..2) {
                 val near = (kotlin.math.abs(c - space.col) + kotlin.math.abs(r - space.row)) == 1
@@ -68,7 +66,7 @@ fun BoxScope.Compass(space: SpaceId, camX: () -> Float, camY: () -> Float) {
 fun BoxScope.StatusLine(now: Long) {
     BasicText(
         SimpleDateFormat("HH:mm", Locale.ENGLISH).format(now),
-        Modifier.align(Alignment.TopEnd).padding(top = 82.dp, end = 140.dp),
+        Modifier.align(Alignment.TopEnd).padding(top = 82.dp, end = 132.dp),
         style = Ft.Title.copy(fontSize = 18.sp, color = Ft.InkDim),
     )
 }

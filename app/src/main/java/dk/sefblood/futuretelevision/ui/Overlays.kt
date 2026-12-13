@@ -52,7 +52,7 @@ private fun fade(visible: Boolean, ms: Int = 300) =
 fun BoxScope.DetailLayer(visible: Boolean, item: Item, isFavorite: Boolean, action: Int) {
     val p by fade(visible)
     if (p < 0.01f) return
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }.background(Color(0xD902040A)))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }.background(Color(0xF502040A)))
     Stage {
         Box(
             Modifier.fillMaxSize().graphicsLayer { alpha = p; translationY = (1f - p) * 30.dp.toPx(); val s = 0.95f + 0.05f * p; scaleX = s; scaleY = s },
@@ -83,11 +83,11 @@ fun BoxScope.DetailLayer(visible: Boolean, item: Item, isFavorite: Boolean, acti
 fun BoxScope.MenuArc(visible: Boolean, item: Item, lite: Boolean, isFavorite: Boolean, action: Int) {
     val p by fade(visible, 260)
     if (p < 0.01f) return
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }.background(Brush.verticalGradient(listOf(Color(0x6602040A), Color(0xF002040A)))))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }.background(Brush.verticalGradient(listOf(Color(0xD902040A), Color(0xF702040A)))))
     Stage {
         BasicText(
             "ACTIONS · ${item.title.removePrefix("Continue · ").uppercase()}",
-            Modifier.offset(132.dp, 210.dp).width(696.dp).graphicsLayer { alpha = p },
+            Modifier.offset(132.dp, 236.dp).width(696.dp).graphicsLayer { alpha = p },
             style = Ft.Kicker.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         val r = 250.0
@@ -99,7 +99,7 @@ fun BoxScope.MenuArc(visible: Boolean, item: Item, lite: Boolean, isFavorite: Bo
             }
             val f = i == action
             Column(
-                Modifier.offset((480 - 75 + r * cos(ang)).dp, (470 - r * sin(ang) * p).dp).width(150.dp).lift(f, 215f, 1.2f),
+                Modifier.offset((480 - 75 + r * cos(ang)).dp, (500 - r * sin(ang) * p).dp).width(150.dp).lift(f, 215f, 1.2f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.size(if (f) 10.dp else 6.dp).clip(CircleShape).background(if (f) Ft.Core else Ft.InkFaint))
@@ -117,7 +117,7 @@ fun BoxScope.IdleLayer(visible: Boolean, scene: String, lite: Boolean, now: Long
     if (p < 0.01f) return
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
         AmbientScene(scene, animate = !lite)
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 132.dp, bottom = 84.dp)) {
+        Column(Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 64.dp), horizontalAlignment = Alignment.End) {
             BasicText(SimpleDateFormat("HH:mm", Locale.ENGLISH).format(now), style = Ft.Headline.copy(fontSize = 52.sp, color = Ft.Ink.copy(alpha = 0.9f)))
             BasicText("${greeting(now)} · press any key", style = Ft.Meta)
         }

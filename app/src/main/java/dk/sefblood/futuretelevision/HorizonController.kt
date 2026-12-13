@@ -49,6 +49,7 @@ class HorizonController(context: Context) {
 
     /** For rendered previews only. */
     internal fun previewState(s: NavState) { state = s }
+    internal fun previewData(fav: Set<String>, hist: List<String>) { favorites = fav; history = hist }
 
     private fun inputs() = SpaceInputs(favorites, history, lite, idleEnabled, ambient, probe)
     fun spec(id: SpaceId): SpaceSpec = ContentRepository.spec(id, inputs())

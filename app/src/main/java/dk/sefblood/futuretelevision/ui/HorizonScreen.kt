@@ -151,8 +151,8 @@ private fun SpaceLayer(id: SpaceId, camera: () -> Offset, lite: Boolean, content
             val dy = id.row - c.y
             val ax = abs(dx); val ay = abs(dy)
             val m = min(1.2f, max(ax, ay))
-            translationX = dx * size.width * 0.66f
-            translationY = dy * size.height * 0.72f
+            translationX = dx * size.width * 0.5f
+            translationY = dy * size.height * 0.56f
             if (!lite) {
                 rotationY = -dx * 50f
                 rotationX = dy * 36f

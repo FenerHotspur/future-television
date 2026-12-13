@@ -124,7 +124,7 @@ object ContentRepository {
                     Item("set_motion", "Motion quality", if (c.lite) "Lite" else "Full", "Lite removes parallax and light drift", 212f, ItemKind.SETTING, prototype = false),
                     Item("set_idle", "Ambient when idle", if (c.idleEnabled) "After 90 s" else "Off", "Shows AMBIENT on NOW after inactivity", 262f, ItemKind.SETTING, prototype = false),
                     Item("set_live", "Live TV access", c.probe?.summary ?: "Scanning…", "Measured on this device", 352f, ItemKind.SETTING, prototype = false),
-                    Item("set_about", "About", "Future Television 0.1 · HORIZON", "Phase 1 prototype", 40f, ItemKind.SETTING, prototype = false),
+                    Item("set_about", "About", "Future Television 0.2 · HORIZON", "Visual prototype", 40f, ItemKind.SETTING, prototype = false),
                 )),
             ),
         )

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dk.sefblood.futuretelevision.data.ContentRepository
@@ -42,20 +43,15 @@ fun Modifier.lift(focused: Boolean, hue: Float, strength: Float = 1f, glow: Bool
         .drawBehind {
             if (t > 0.01f) {
                 val w = size.width; val h = size.height
-                if (glow) drawOval(
-                    Brush.radialGradient(listOf(light.copy(alpha = 0.30f * t), Color.Transparent), center = Offset(w / 2f, h), radius = w * 0.6f),
-                    topLeft = Offset(-w * 0.1f, h * 0.55f), size = Size(w * 1.2f, h * 0.9f),
-                )
+                val gw = minOf(w, 200.dp.toPx())
+                if (glow) softEllipse(Offset(w / 2f, h), gw * 0.62f, gw * 0.16f, light.copy(alpha = 0.32f * t))
                 if (streak) {
-                    val y = h + 9.dp.toPx(); val half = w * 0.55f * t
+                    val y = h + 9.dp.toPx(); val half = minOf(w * 0.5f, 104.dp.toPx()) * t
                     drawLine(
                         Brush.horizontalGradient(listOf(Color.Transparent, Ft.Light.copy(alpha = 0.9f * t), Ft.Core.copy(alpha = t), Ft.Light.copy(alpha = 0.9f * t), Color.Transparent), startX = w / 2f - half, endX = w / 2f + half),
                         Offset(w / 2f - half, y), Offset(w / 2f + half, y), strokeWidth = 1.6.dp.toPx(),
                     )
-                    drawOval(
-                        Brush.radialGradient(listOf(Ft.Light.copy(alpha = 0.35f * t), Color.Transparent), center = Offset(w / 2f, y), radius = half.coerceAtLeast(1f)),
-                        topLeft = Offset(w / 2f - half, y - 6.dp.toPx()), size = Size(half * 2f, 12.dp.toPx()),
-                    )
+                    softEllipse(Offset(w / 2f, y), half, 7.dp.toPx(), Ft.Light.copy(alpha = 0.4f * t))
                 }
             }
         }
@@ -66,6 +62,12 @@ fun Modifier.lift(focused: Boolean, hue: Float, strength: Float = 1f, glow: Bool
             alpha = 0.55f + 0.45f * t
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
+}
+
+/** An elliptical glow with no hard edge (a radial gradient squashed by a scale, not clipped by an oval). */
+fun DrawScope.softEllipse(center: Offset, rx: Float, ry: Float, color: Color) {
+    if (rx <= 0.5f || ry <= 0.5f) return
+    scale(1f, ry / rx, pivot = center) { drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, rx), rx, center) }
 }
 
 private fun ridge(seed: Int, i: Int): Float =
@@ -115,7 +117,7 @@ fun GlobalBackdrop(cam: () -> Offset, lite: Boolean) {
         drawRect(Brush.verticalGradient(listOf(Ft.Void, Ft.Deep, Ft.Void)))
         val hy = h * 0.62f - ny * h * 0.05f
         val hx = w * 0.5f - nx * w * 0.06f
-        drawOval(Brush.radialGradient(listOf(Ft.Light.copy(alpha = 0.10f), Color.Transparent), Offset(hx, hy), w * 0.55f), Offset(hx - w * 0.7f, hy - h * 0.3f), Size(w * 1.4f, h * 0.6f))
+        softEllipse(Offset(hx, hy), w * 0.6f, h * 0.28f, Ft.Light.copy(alpha = 0.10f))
         drawLine(Brush.horizontalGradient(listOf(Color.Transparent, Ft.Light.copy(alpha = 0.25f), Color.Transparent)), Offset(0f, hy), Offset(w, hy), 1.dp.toPx())
     }
 }
@@ -148,7 +150,7 @@ fun AmbientScene(sceneId: String, animate: Boolean, modifier: Modifier = Modifie
             "paper" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF14110D), Color(0xFF29211A), Color(0xFF100D0A))))
                 val lx = w * (0.35f + d * 0.1f)
-                drawOval(Brush.radialGradient(listOf(Color(0x40FFE7C2), Color.Transparent), Offset(lx, h * 0.45f), w * 0.4f), Offset(lx - w * 0.45f, h * 0.05f), Size(w * 0.9f, h * 0.8f))
+                softEllipse(Offset(lx, h * 0.45f), w * 0.42f, h * 0.38f, Color(0x40FFE7C2))
             }
             "water" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF02070A), Ft.hue(hue, 0.6f, 0.16f), Color(0xFF020506))))
