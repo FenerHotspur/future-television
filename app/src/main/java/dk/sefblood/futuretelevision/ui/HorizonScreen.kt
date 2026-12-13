@@ -40,7 +40,7 @@ import dk.sefblood.futuretelevision.ui.spaces.DiscoverSpace
 import dk.sefblood.futuretelevision.ui.spaces.GamesSpace
 import dk.sefblood.futuretelevision.ui.spaces.LibrarySpace
 import dk.sefblood.futuretelevision.ui.spaces.LiveSpace
-import dk.sefblood.futuretelevision.ui.spaces.MySpace
+import dk.sefblood.futuretelevision.ui.spaces.HolteSpace
 import dk.sefblood.futuretelevision.ui.spaces.NowSpace
 import dk.sefblood.futuretelevision.ui.spaces.SettingsSpace
 import dk.sefblood.futuretelevision.ui.spaces.SpaceProps
@@ -103,7 +103,7 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
                     SpaceId.LIBRARY -> LibrarySpace(props)
                     SpaceId.GAMES -> GamesSpace(props)
                     SpaceId.AMBIENT -> AmbientSpace(props)
-                    SpaceId.MYSPACE -> MySpace(props)
+                    SpaceId.HOLTE -> HolteSpace(props)
                     SpaceId.SETTINGS -> SettingsSpace(props)
                 }
             }
@@ -132,7 +132,7 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
             StatusLine(now)
             Compass(s.space, { camera().x }, { camera().y })
         }
-        val fav = (if (item.id == "now_continue") "t1" else item.id) in c.favorites
+        val fav = c.isFavorite(item)
         DetailLayer(s.overlay == Overlay.DETAIL, item, fav, s.action)
         MenuArc(s.overlay == Overlay.MENU, item, c.lite, fav, s.action)
         IdleLayer(s.idle, c.ambient, c.lite, now)

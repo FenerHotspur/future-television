@@ -15,9 +15,10 @@ echo sdk.dir=%SDKP%> local.properties
 call gradlew.bat --no-daemon recordPaparazziDebug assembleRelease -Pcsdk=%CSDK% -Pbtools=%BT% >> "%LOG%" 2>&1
 if errorlevel 1 (echo BUILD FAILED >> "%LOG%" & echo FAILED> test\PREVIEW_DONE.txt & exit /b 1)
 if not exist release mkdir release
-copy /y app\build\outputs\apk\release\app-release.apk release\FutureTelevision-0.2.apk >> "%LOG%"
+copy /y app\build\outputs\apk\release\app-release.apk release\FutureTelevision-0.3.apk >> "%LOG%"
 if not exist previews mkdir previews
+del /q previews\*.png >nul 2>&1
 copy /y app\src\test\snapshots\images\*.png previews\ >> "%LOG%"
-where git >nul 2>&1 && (git add -A >nul 2>&1 & git -c user.name="SefBlood" -c user.email="futuretv@localhost" commit -q -m "HORIZON 0.2 redesign" >nul 2>&1)
+where git >nul 2>&1 && (git add -A >nul 2>&1 & git -c user.name="SefBlood" -c user.email="futuretv@localhost" commit -q -m "HORIZON 0.3 content ecosystem" >nul 2>&1)
 echo BUILD OK >> "%LOG%"
 echo OK> test\PREVIEW_DONE.txt

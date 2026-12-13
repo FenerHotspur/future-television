@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import dk.sefblood.futuretelevision.data.LiveTvProbe
 import dk.sefblood.futuretelevision.domain.Dir
 import dk.sefblood.futuretelevision.domain.Input
+import dk.sefblood.futuretelevision.engine.HorizonEngine
 import dk.sefblood.futuretelevision.ui.HorizonScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -17,17 +18,34 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private lateinit var controller: HorizonController
+    private val engine by lazy { HorizonEngine(this) }
     private val consumedDowns = HashSet<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val t0 = SystemClock.uptimeMillis()
         super.onCreate(savedInstanceState)
-        controller = HorizonController(this)
+        controller = HorizonController(this) { i ->
+            try { startActivity(i); true } catch (e: Exception) { Log.w("FT_LAUNCH", "launch failed", e); false }
+        }
         intent?.getLongExtra("ft_idle_ms", 0L)?.takeIf { it > 0 }?.let { controller.idleMs = it }
         setContent { HorizonScreen(controller) }
         window.decorView.post { Log.i("FT_PERF", "first frame posted ${SystemClock.uptimeMillis() - t0} ms") }
         lifecycleScope.launch {
             controller.probe = withContext(Dispatchers.IO) { LiveTvProbe.run(applicationContext) }
+        }
+    }
+
+    private var lastRefresh = 0L
+
+    /** Sources are re-read when HORIZON returns to the front (e.g. back from Holte Station), at most every 20 s. */
+    override fun onResume() {
+        super.onResume()
+        val now = SystemClock.uptimeMillis()
+        if (now - lastRefresh < 20_000 && controller.engine.loaded) return
+        lastRefresh = now
+        lifecycleScope.launch {
+            val data = try { engine.load() } catch (t: Throwable) { Log.w("FT_ENGINE", "load failed", t); null }
+            if (data != null) controller.engine = data
         }
     }
 

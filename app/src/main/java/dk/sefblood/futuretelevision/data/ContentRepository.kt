@@ -1,27 +1,33 @@
 package dk.sefblood.futuretelevision.data
 
+import dk.sefblood.futuretelevision.domain.Act
 import dk.sefblood.futuretelevision.domain.Axis
 import dk.sefblood.futuretelevision.domain.Item
 import dk.sefblood.futuretelevision.domain.ItemKind
 import dk.sefblood.futuretelevision.domain.Lane
 import dk.sefblood.futuretelevision.domain.SpaceId
 import dk.sefblood.futuretelevision.domain.SpaceSpec
+import dk.sefblood.futuretelevision.engine.Avail
+import dk.sefblood.futuretelevision.engine.Catalog
+import dk.sefblood.futuretelevision.engine.EngineData
+import dk.sefblood.futuretelevision.engine.ServerItem
 
 /** Inputs that shape the spaces. */
 data class SpaceInputs(
-    val favorites: Set<String>,
-    val history: List<String>,
+    val favorites: List<Item>,
+    val history: List<Item>,
     val lite: Boolean,
     val idleEnabled: Boolean,
     val ambient: String,
     val probe: LiveProbe?,
+    val engine: EngineData = EngineData(),
 )
 
 data class AmbientScene(val id: String, val name: String, val hue: Float, val mood: String)
 
 /**
- * Phase-1 content. Titles are invented PROTOTYPE entries (no streams, no rights claimed);
- * live sources come from the device probe; settings are real.
+ * Builds every space from the HORIZON engine. Real sources first; prototype titles appear only
+ * when nothing real is connected, and are always labelled as prototypes.
  */
 object ContentRepository {
 
@@ -45,88 +51,142 @@ object ContentRepository {
 
     fun title(id: String) = titles.firstOrNull { it.id == id }
 
-    fun spec(id: SpaceId, c: SpaceInputs): SpaceSpec = when (id) {
-        SpaceId.NOW -> SpaceSpec(
-            id, Axis.ROWS, listOf(
-                Lane("threads", listOf(
-                    titles[0].copy(id = "now_continue", title = "Continue · ${titles[0].title}", subtitle = "38 min left", meta = "Prototype content"),
-                    Item("now_live", "Live", c.probe?.summary ?: "Scanning TV inputs…", "Opens LIVE", 352f, ItemKind.SHORTCUT, prototype = false, target = SpaceId.LIVE),
+    private fun yt(id: String, t: String, q: String, hue: Float, e: EngineData) = Item(
+        id, t, "YouTube · $q", if (e.firstInstalled(Catalog.YOUTUBE) != null) "Opens YouTube" else "YouTube app not installed",
+        hue, ItemKind.SHORTCUT, prototype = false, act = Act.YouTube(q),
+    )
+
+    private fun server(s: ServerItem, e: EngineData, hue: Float): Item {
+        val pkg = e.firstInstalled(if (s.source == "Plex") Catalog.PLEX else Catalog.JELLYFIN)
+        return Item(s.id, s.title, s.subtitle, "${s.source}${if (pkg == null) " · app not installed" else ""}", hue, ItemKind.TITLE, prototype = false, act = pkg?.let { Act.LaunchApp(it) })
+    }
+
+    private fun app(a: Catalog.App, e: EngineData, kind: ItemKind = ItemKind.APP): Item {
+        val pkg = e.firstInstalled(a.pkgs)
+        return Item("app:${a.name}", a.name, if (pkg != null) "Installed" else "Not installed", if (pkg != null) "Opens ${a.name}" else "Not installed on this TV", a.hue, kind, prototype = false, act = pkg?.let { Act.LaunchApp(it) })
+    }
+
+    fun holteItem(e: EngineData): Item {
+        val h = e.holte
+        val sub = when {
+            !e.holteInstalled -> "Not installed"
+            h == null -> "Opens at its last channel"
+            h.on -> "On air · ${listOfNotNull(h.no, h.name).joinToString(" ")}"
+            else -> "Ready"
+        }
+        return Item("holte", "Holte Station", sub, if (e.holteInstalled) "Opens Holte Station" else "Install Holte Station to use it here", 32f, ItemKind.SHORTCUT, prototype = false, act = if (e.holteInstalled) Act.Holte() else null)
+    }
+
+    fun continueItem(c: SpaceInputs): Item =
+        c.history.firstOrNull() ?: c.engine.serverResume.firstOrNull()?.let { server(it, c.engine, 24f) } ?: titles[0]
+
+    fun spec(id: SpaceId, c: SpaceInputs): SpaceSpec {
+        val e = c.engine
+        return when (id) {
+            SpaceId.NOW -> {
+                val live = (c.favorites.firstOrNull { it.kind == ItemKind.CHANNEL } ?: e.channels.firstOrNull()?.let { channelItem(it, e) })
+                    ?.copy(id = "now_live")
+                    ?: Item("now_live", "Live", c.probe?.let { "${it.inputs.size} inputs · " + (it.channelCount?.let { n -> "$n channels" } ?: "no playlist yet") } ?: "Scanning…", "Opens LIVE", 352f, ItemKind.SHORTCUT, prototype = false, target = SpaceId.LIVE)
+                SpaceSpec(id, Axis.ROWS, listOf(Lane("threads", listOf(
+                    continueItem(c),
+                    live,
+                    holteItem(e).copy(id = "now_holte"),
                     Item("now_ambient", "Ambient", (scenes.firstOrNull { it.id == c.ambient } ?: scenes.first()).name, "Opens AMBIENT", 262f, ItemKind.SHORTCUT, prototype = false, target = SpaceId.AMBIENT),
-                )),
-            ),
-        )
-        SpaceId.WATCH -> SpaceSpec(id, Axis.COLUMNS, listOf(Lane("reel", titles.take(6))))
-        SpaceId.DISCOVER -> SpaceSpec(
-            id, Axis.ROWS, listOf(
-                Lane("signals", titles.takeLast(5)),
-                Lane("moods", listOf(
-                    Item("m1", "Slow cinema", hue = 28f, kind = ItemKind.INFO, meta = "Mood filter — Phase 4"),
-                    Item("m2", "Nordic noir", hue = 212f, kind = ItemKind.INFO, meta = "Mood filter — Phase 4"),
-                    Item("m3", "Real stories", hue = 150f, kind = ItemKind.INFO, meta = "Mood filter — Phase 4"),
-                    Item("m4", "Short & bright", hue = 40f, kind = ItemKind.INFO, meta = "Mood filter — Phase 4"),
-                )),
-            ),
-        )
-        SpaceId.LIVE -> {
-            val p = c.probe
-            val sources = when {
-                p == null -> listOf(Item("scan", "Scanning…", kind = ItemKind.LIVE_SOURCE, actionable = false, prototype = false))
-                p.inputs.isEmpty() -> listOf(Item("noinput", "No TV inputs reported", "This TV exposes no inputs to apps", kind = ItemKind.LIVE_SOURCE, prototype = false))
-                else -> p.inputs.mapIndexed { i, n -> Item("in$i", n, "TV input · reported by Android", kind = ItemKind.LIVE_SOURCE, hue = 352f - i * 18f, prototype = false) }
+                ))))
             }
-            SpaceSpec(
-                id, Axis.COLUMNS, listOf(
-                    Lane("sources", sources + Item("m3u", "Add M3U / IPTV list", "Alternative source", "Prototype — Phase 4", 200f, ItemKind.LIVE_SOURCE)),
-                ),
-            )
-        }
-        SpaceId.LIBRARY -> {
-            val fav = c.favorites.mapNotNull { title(it) }
-            val hist = c.history.mapNotNull { title(it) }
-            fun orEmpty(l: List<Item>, what: String) = l.ifEmpty { listOf(Item("empty_$what", "Nothing here yet", "Use Favorite in any title", kind = ItemKind.INFO, actionable = false)) }
-            SpaceSpec(
-                id, Axis.COLUMNS, listOf(
-                    Lane("History", orEmpty(hist, "hist")),
-                    Lane("Favorites", orEmpty(fav, "fav")),
-                    Lane("Saved", orEmpty(emptyList(), "saved")),
-                ),
-            )
-        }
-        SpaceId.GAMES -> SpaceSpec(
-            id, Axis.ROWS, listOf(
-                Lane("spines", listOf(
-                    Item("g1", "Installed", "Games on this TV", "Reads launchable games — Phase 4", 150f, ItemKind.GAME),
-                    Item("g2", "Retro", "Emulators if installed", "Detects RetroArch etc. — Phase 4", 40f, ItemKind.GAME),
-                    Item("g3", "Cloud", "Streamed games", "PROTOTYPE — needs a cloud gaming service", 205f, ItemKind.GAME),
-                    Item("g4", "Console", "PlayStation / Xbox via HDMI", "Switches TV input — via LIVE", 262f, ItemKind.GAME),
-                    Item("g5", "Controllers", "Pair and test", "System Bluetooth — Phase 4", 330f, ItemKind.GAME),
-                )),
-            ),
-        )
-        SpaceId.AMBIENT -> SpaceSpec(
-            id, Axis.ROWS, listOf(
+            SpaceId.WATCH -> {
+                val cont = (e.serverResume.map { server(it, e, 24f) } + c.history.filter { it.kind == ItemKind.TITLE })
+                    .distinctBy { it.id }.ifEmpty { titles.take(4) }
+                SpaceSpec(id, Axis.COLUMNS, listOf(Lane("reel", cont.take(8) + Catalog.streaming.map { app(it, e) })))
+            }
+            SpaceId.DISCOVER -> {
+                val signals = e.serverRecent.take(5).map { server(it, e, 200f) }.ifEmpty {
+                    listOf(
+                        yt("d1", "Documentaries", "full documentary", 200f, e),
+                        yt("d2", "Movie trailers", "official trailer 2026", 352f, e),
+                        yt("d3", "Nordic nature", "nordic nature 4k", 150f, e),
+                        yt("d4", "Space & science", "space documentary 4k", 250f, e),
+                        yt("d5", "Copenhagen walks", "copenhagen walk 4k", 40f, e),
+                    )
+                }
+                SpaceSpec(id, Axis.ROWS, listOf(
+                    Lane("signals", signals),
+                    Lane("filters", listOf(
+                        yt("f1", "Short films", "award winning short film", 28f, e),
+                        yt("f2", "Live concerts", "live concert full", 300f, e),
+                        yt("f3", "Danish TV history", "dansk tv arkiv", 212f, e),
+                        yt("f4", "Slow TV", "slow tv train ride", 180f, e),
+                    )),
+                ))
+            }
+            SpaceId.LIVE -> {
+                val p = c.probe
+                val inputs = p?.inputs?.mapIndexed { i, n -> Item("in$i", n, "TV input", "Reported by Android", 352f - i * 18f, ItemKind.LIVE_SOURCE, prototype = false) } ?: emptyList()
+                val favIds = c.favorites.map { it.id }.toSet()
+                val chans = e.channels.sortedByDescending { it.id in favIds.map { f -> f } }.map { channelItem(it, e) }
+                val info = if (chans.isEmpty()) listOf(Item("addsrc", "Add a playlist", "M3U · M3U8 · Xtream · XMLTV", "Edit horizon.txt on this TV", 200f, ItemKind.INFO, prototype = false)) else emptyList()
+                SpaceSpec(id, Axis.COLUMNS, listOf(Lane("sources", (chans.take(400) + inputs + info).ifEmpty { listOf(Item("scan", "Scanning…", kind = ItemKind.INFO, actionable = false, prototype = false)) })))
+            }
+            SpaceId.LIBRARY -> {
+                fun orEmpty(l: List<Item>, what: String, hint: String) = l.ifEmpty { listOf(Item("empty_$what", "Nothing here yet", hint, kind = ItemKind.INFO, actionable = false, prototype = false)) }
+                val sources = listOf(holteItem(e)) + (e.serverResume + e.serverRecent).distinctBy { it.id }.take(6).map { server(it, e, 40f) }
+                SpaceSpec(id, Axis.COLUMNS, listOf(
+                    Lane("Continue", orEmpty(c.history.take(8), "hist", "What you play appears here")),
+                    Lane("Favorites", orEmpty(c.favorites.take(8), "fav", "MENU → Favorite on anything")),
+                    Lane("Sources", sources),
+                ))
+            }
+            SpaceId.GAMES -> {
+                val games = e.apps.filter { it.isGame }.map { Item("game:${it.pkg}", it.label, "Installed game", "Opens ${it.label}", (it.pkg.hashCode() % 360).toFloat(), ItemKind.APP, prototype = false, act = Act.LaunchApp(it.pkg)) }
+                val extra = (Catalog.emulators + Catalog.cloud).filter { a -> e.firstInstalled(a.pkgs) != null }.map { app(it, e) }
+                val missingCloud = Catalog.cloud.filter { a -> e.firstInstalled(a.pkgs) == null }.take(2).map {
+                    Item("cloud:${it.name}", it.name, "Cloud gaming", "Not installed · needs its own app and account", it.hue, ItemKind.INFO, prototype = false)
+                }
+                val all = (games + extra).ifEmpty { listOf(Item("nogames", "No games", "No games installed", "Games installed on this TV appear here", 172f, ItemKind.INFO, prototype = false)) }
+                SpaceSpec(id, Axis.ROWS, listOf(Lane("spines", all + missingCloud)))
+            }
+            SpaceId.AMBIENT -> SpaceSpec(id, Axis.ROWS, listOf(
                 Lane("scenes", scenes.map { Item(it.id, it.name, it.mood, if (it.id == c.ambient) "Active" else "Select to use", it.hue, ItemKind.AMBIENT_SCENE, prototype = false) }),
-            ),
-        )
-        SpaceId.MYSPACE -> SpaceSpec(
-            id, Axis.ROWS, listOf(
-                Lane("me", listOf(
-                    Item("p1", "Profile", "One local profile", "Multi-profile — Phase 4", 300f, ItemKind.PROFILE),
-                    Item("p2", "Language", "English", "More languages — Phase 4", 212f, ItemKind.PROFILE),
-                    Item("p3", "Viewing rhythm", "Evenings", "Learns locally, never uploads", 28f, ItemKind.PROFILE),
-                    Item("p4", "Kids space", "Off", "Prototype — Phase 4", 150f, ItemKind.PROFILE),
+                Lane("videos", listOf(
+                    yt("a1", "Fireplace", "fireplace 4k 10 hours", 28f, e),
+                    yt("a2", "Ocean deep", "deep ocean 4k relaxing", 200f, e),
+                    yt("a3", "Planets", "planets 4k ambient", 250f, e),
+                    yt("a4", "Rain", "rain on window 4k", 212f, e),
+                    yt("a5", "Ambient music", "ambient music for focus", 280f, e),
                 )),
-            ),
-        )
-        SpaceId.SETTINGS -> SpaceSpec(
-            id, Axis.COLUMNS, listOf(
-                Lane("settings", listOf(
-                    Item("set_motion", "Motion quality", if (c.lite) "Lite" else "Full", "Lite removes parallax and light drift", 212f, ItemKind.SETTING, prototype = false),
-                    Item("set_idle", "Ambient when idle", if (c.idleEnabled) "After 90 s" else "Off", "Shows AMBIENT on NOW after inactivity", 262f, ItemKind.SETTING, prototype = false),
-                    Item("set_live", "Live TV access", c.probe?.summary ?: "Scanning…", "Measured on this device", 352f, ItemKind.SETTING, prototype = false),
-                    Item("set_about", "About", "Future Television 0.2 · HORIZON", "Visual prototype", 40f, ItemKind.SETTING, prototype = false),
-                )),
-            ),
-        )
+            ))
+            SpaceId.HOLTE -> {
+                val h = e.holte
+                val open = holteItem(e).copy(title = if (e.holteInstalled) "Open Holte Station" else "Holte Station")
+                val chans = h?.channels?.map {
+                    Item("hs:${it.no}:${it.name}", it.name, "Channel ${it.no}", if (e.config.holteKey != null) "Tunes Holte Station to ${it.no}" else "Opens Holte Station", 32f, ItemKind.CHANNEL, prototype = false, act = Act.Holte(it.no))
+                } ?: emptyList()
+                SpaceSpec(id, Axis.COLUMNS, listOf(Lane("holte", listOf(open) + chans)))
+            }
+            SpaceId.SETTINGS -> SpaceSpec(
+                id, Axis.COLUMNS, listOf(
+                    Lane("settings", listOf(
+                        Item("set_motion", "Motion quality", if (c.lite) "Lite" else "Full", "Lite removes parallax, wall rotation and light drift", 212f, ItemKind.SETTING, prototype = false),
+                        Item("set_idle", "Ambient when idle", if (c.idleEnabled) "After 90 s" else "Off", "Shows AMBIENT on NOW after inactivity", 262f, ItemKind.SETTING, prototype = false),
+                        Item("set_src", "Sources file", e.configPath.ifBlank { "…" }, "Add playlists, Plex, Jellyfin and the Holte Station code here (one per line)", 200f, ItemKind.SETTING, prototype = false),
+                    ) + e.statuses.map {
+                        Item("st_${it.id}", it.name, it.detail, statusWord(it.avail), when (it.avail) { Avail.READY -> 150f; Avail.ERROR -> 0f; else -> 212f }, ItemKind.INFO, prototype = false)
+                    } + listOf(
+                        Item("set_live", "TV inputs", c.probe?.summary ?: "Scanning…", "Measured on this device", 352f, ItemKind.SETTING, prototype = false),
+                        Item("set_about", "About", "Future Television 0.3 · HORIZON", "Local profile · nothing leaves this TV", 40f, ItemKind.SETTING, prototype = false),
+                    )),
+                ),
+            )
+        }
+    }
+
+    fun statusWord(a: Avail) = when (a) {
+        Avail.READY -> "Connected"; Avail.NOT_INSTALLED -> "Not installed"; Avail.NOT_CONFIGURED -> "Not configured"
+        Avail.UNREACHABLE -> "Unreachable"; Avail.ERROR -> "Failed — HORIZON keeps running"
+    }
+
+    fun channelItem(ch: dk.sefblood.futuretelevision.engine.Channel, e: EngineData): Item {
+        val now = e.nowOn(ch, System.currentTimeMillis())
+        return Item(ch.id, ch.name, now?.title ?: ch.group, ch.group, 352f, ItemKind.CHANNEL, prototype = false, act = Act.PlayUrl(ch.url))
     }
 }

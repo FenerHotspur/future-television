@@ -11,14 +11,22 @@ enum class SpaceId(val title: String, val tagline: String, val col: Int, val row
     WATCH("WATCH", "Pick up where you left off", 0, 1, 28f),
     NOW("NOW", "", 1, 1, 222f),
     LIVE("LIVE", "Happening right now", 2, 1, 352f),
-    MYSPACE("MY SPACE", "Yours, quietly", 0, 2, 300f),
+    HOLTE("HOLTE STATION", "Your own television station", 0, 2, 32f),
     LIBRARY("LIBRARY", "Everything you kept", 1, 2, 40f),
     SETTINGS("SETTINGS", "System & preferences", 2, 2, 212f);
 
     fun neighbor(d: Dir): SpaceId? = entries.firstOrNull { it.col == col + d.dc && it.row == row + d.dr }
 }
 
-enum class ItemKind { TITLE, LIVE_SOURCE, AMBIENT_SCENE, SETTING, GAME, PROFILE, INFO, SHORTCUT }
+enum class ItemKind { TITLE, LIVE_SOURCE, AMBIENT_SCENE, SETTING, GAME, PROFILE, INFO, SHORTCUT, APP, CHANNEL }
+
+/** What happens when an item is activated. Every action targets a real, verifiable Android mechanism. */
+sealed interface Act {
+    data class LaunchApp(val pkg: String) : Act
+    data class PlayUrl(val url: String) : Act
+    data class YouTube(val query: String) : Act
+    data class Holte(val channelNo: String? = null) : Act
+}
 
 data class Item(
     val id: String,
@@ -31,6 +39,7 @@ data class Item(
     val prototype: Boolean = true,
     val actionable: Boolean = true,
     val target: SpaceId? = null,
+    val act: Act? = null,
 )
 
 /** ROWS: items flow left→right, lanes stack top→bottom. COLUMNS: items flow top→bottom, lanes sit side by side. */

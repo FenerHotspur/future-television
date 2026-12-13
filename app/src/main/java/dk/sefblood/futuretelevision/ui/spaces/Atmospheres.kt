@@ -49,7 +49,7 @@ fun Atmosphere(id: SpaceId, ambientScene: String, lensGlow: Float, animate: Bool
             SpaceId.DISCOVER -> drawPlanetarium()
             SpaceId.LIBRARY -> drawArchive()
             SpaceId.GAMES -> drawArena()
-            SpaceId.MYSPACE -> drawPortraitLight()
+            SpaceId.HOLTE -> drawStation()
             SpaceId.SETTINGS -> drawCalmPlane()
             SpaceId.AMBIENT -> Unit
         }
@@ -178,6 +178,19 @@ fun DrawScope.drawPortraitLight() {
     }
     drawPath(p, Brush.verticalGradient(listOf(Ft.hue(275f, 0.3f, 1f, 0.12f), Color.Transparent), endY = h * 0.8f))
     softEllipse(Offset(w / 2f, h * 0.8f), w * 0.3f, h * 0.06f, Ft.hue(275f, 0.3f, 1f, 0.22f))
+}
+
+/** HOLTE STATION: a warm broadcast room; one phosphor screen glowing in the dark. */
+fun DrawScope.drawStation() {
+    val w = size.width; val h = size.height
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF120B06), Ft.Void)))
+    val l = w * 0.56f; val t = h * 0.2f; val sw = w * 0.32f; val sh = h * 0.44f
+    softEllipse(Offset(l + sw / 2f, t + sh / 2f), sw * 0.95f, sh * 0.9f, Color(0x33FFB060))
+    drawRoundRect(Color(0xFF1C140E), Offset(l - 14.dp.toPx(), t - 14.dp.toPx()), Size(sw + 28.dp.toPx(), sh + 28.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(26.dp.toPx()))
+    drawRoundRect(Brush.radialGradient(listOf(Color(0xFF4A3218), Color(0xFF1A120A)), Offset(l + sw / 2f, t + sh / 2f), sw * 0.7f), Offset(l, t), Size(sw, sh), androidx.compose.ui.geometry.CornerRadius(30.dp.toPx()))
+    var y = t + 3f
+    while (y < t + sh) { drawLine(Color(0x14000000), Offset(l + 6f, y), Offset(l + sw - 6f, y), 1.5f); y += 4.dp.toPx() }
+    softEllipse(Offset(w / 2f, h * 0.86f), w * 0.4f, h * 0.06f, Color(0x22FFB060))
 }
 
 /** SETTINGS: a calm plane with two hairlines; nothing competes with the words. */

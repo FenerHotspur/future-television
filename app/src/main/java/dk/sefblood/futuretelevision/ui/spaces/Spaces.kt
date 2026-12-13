@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.sefblood.futuretelevision.design.Ft
 import dk.sefblood.futuretelevision.domain.Item
+import dk.sefblood.futuretelevision.domain.ItemKind
 import dk.sefblood.futuretelevision.ui.components.AmbientScene
 import dk.sefblood.futuretelevision.ui.components.HueArt
 import dk.sefblood.futuretelevision.ui.components.lift
@@ -64,6 +65,12 @@ fun Stage(content: @Composable BoxScope.() -> Unit) {
 }
 
 private fun Modifier.at(x: Int, y: Int) = this.offset(x.dp, y.dp)
+
+/** Visible slice of a long list that keeps the focused row inside the window. */
+private fun <T> window(list: List<T>, focus: Int?, n: Int): Pair<Int, List<T>> {
+    val start = ((focus ?: 0) - n / 2).coerceIn(0, maxOf(0, list.size - n))
+    return start to list.subList(start, minOf(list.size, start + n))
+}
 private fun seedOf(id: String) = id.hashCode().let { if (it < 0) -it else it }
 private const val SX = 132 // stage left
 private const val SY = 84  // stage top
@@ -102,30 +109,35 @@ fun NowSpace(p: SpaceProps) {
     val now = rememberMinuteClock()
     val items = p.lane(0)
     val cont = items[0]
+    val e = p.c.engine
+    val ctx = listOfNotNull(
+        p.c.favorites.size.takeIf { it > 0 }?.let { "$it favorites" },
+        e.channels.size.takeIf { it > 0 }?.let { "$it channels" },
+        (e.serverRecent.size).takeIf { it > 0 }?.let { "$it recently added" },
+    ).joinToString(" · ")
     Stage {
-        Kicker("NOW", "${greeting(now)} · ${SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(now)}", Modifier.at(SX, SY))
+        Kicker("NOW", listOf(greeting(now), SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(now), ctx).filter { it.isNotBlank() }.joinToString(" · "), Modifier.at(SX, SY))
         // Lens text, centred on the light band.
         Box(Modifier.at(180, 150).width(600.dp).height(170.dp).background(Brush.radialGradient(listOf(Color(0x8A02040A), Color.Transparent))))
         Column(Modifier.at(180, 168).width(600.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText("CONTINUE WATCHING", style = Ft.Kicker.copy(color = Ft.Light))
+            BasicText(if (cont.kind == ItemKind.APP) "CONTINUE IN" else "CONTINUE WATCHING", style = Ft.Kicker.copy(color = Ft.Light))
             Spacer(Modifier.height(6.dp))
-            BasicText(ContentTitle(cont.title), style = Ft.Headline.copy(fontSize = 44.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText("${cont.subtitle} · ${cont.meta}", style = Ft.Body.copy(textAlign = TextAlign.Center), maxLines = 1)
+            BasicText(cont.title, style = Ft.Headline.copy(fontSize = 44.sp, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(listOf(cont.subtitle, if (cont.prototype) "Prototype content" else cont.meta).filter { it.isNotBlank() }.joinToString(" · "), style = Ft.Body.copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        // Three threads on the floor of the room.
+        // Four threads on the floor of the room.
         Row(Modifier.at(SX, 366).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             items.forEachIndexed { i, it ->
                 val f = p.focused(0, i)
-                val probe = p.c.probe
-                val live = probe?.let { pr -> "${pr.inputs.size} inputs · " + (pr.channelCount?.let { n -> "$n channels" } ?: "channels locked") } ?: "Scanning…"
-                val (k, v) = when (i) { 0 -> "RESUME" to "Play from 1:14:02"; 1 -> "LIVE" to live; else -> "AMBIENT" to it.subtitle }
-                Column(Modifier.width(208.dp).lift(f, if (i == 1) 352f else 215f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val k = when (i) { 0 -> "RESUME"; 1 -> "LIVE"; 2 -> "HOLTE STATION"; else -> "AMBIENT" }
+                val v = when (i) { 0 -> if (cont.act != null) "Play now" else "Prototype title"; 1 -> if (it.kind == ItemKind.CHANNEL) it.title else it.subtitle; else -> it.subtitle }
+                Column(Modifier.width(166.dp).lift(f, if (i == 1) 352f else if (i == 2) 32f else 215f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (i == 1) { Box(Modifier.size(7.dp).clip(CircleShape).background(Ft.LiveRed)); Spacer(Modifier.width(8.dp)) }
-                        BasicText(k, style = Ft.Kicker.copy(color = if (f) Ft.Light else Ft.InkFaint))
+                        BasicText(k, style = Ft.Kicker.copy(fontSize = 12.sp, letterSpacing = 3.sp, color = if (f) Ft.Light else Ft.InkFaint), maxLines = 1)
                     }
                     Spacer(Modifier.height(4.dp))
-                    BasicText(v, style = Ft.Title.copy(fontSize = 18.sp, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    BasicText(v, style = Ft.Title.copy(fontSize = 17.sp, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -140,23 +152,33 @@ private fun ContentTitle(t: String) = t.removePrefix("Continue · ")
 @Composable
 fun WatchSpace(p: SpaceProps) {
     val cur = p.current
+    val reel = p.lane(0)
+    val apps = reel.count { it.kind == ItemKind.APP && it.act != null }
     Stage {
-        Kicker("WATCH", "Your screen · ${p.lane(0).size} stories in the reel", Modifier.at(SX, SY))
+        Kicker("WATCH", "Continue watching · $apps streaming services ready", Modifier.at(SX, SY))
         Box(Modifier.at(SX, 136).width(500.dp).height(210.dp).clip(RoundedCornerShape(3.dp))) {
             HueArt(cur.hue, seedOf(cur.id), Modifier.fillMaxSize())
+            if (cur.kind == ItemKind.APP) {
+                Box(Modifier.fillMaxSize().background(Color(0x8802040A)))
+                BasicText(cur.title, Modifier.align(Alignment.Center), style = Ft.Headline.copy(fontSize = 52.sp, letterSpacing = 2.sp))
+            }
         }
         Column(Modifier.at(SX, 364).width(500.dp)) {
-            BasicText("${Proto(cur)}${cur.meta.uppercase()}", style = Ft.Meta.copy(color = Ft.Light), maxLines = 1)
+            BasicText(if (cur.prototype) "PROTOTYPE · ${cur.meta.uppercase()}" else cur.meta.uppercase(), style = Ft.Meta.copy(color = if (cur.act != null) Ft.Light else Ft.InkFaint), maxLines = 1)
             BasicText(cur.title, style = Ft.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(cur.subtitle, style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.at(664, 136).width(164.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BasicText("REEL", style = Ft.Kicker)
-            p.lane(0).forEachIndexed { i, it ->
+        val (start, vis) = window(reel, p.focus?.index, 8)
+        Column(Modifier.at(664, 136).width(164.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            vis.forEachIndexed { j, it ->
+                val i = start + j
+                if (it.kind == ItemKind.APP && (i == 0 || reel[i - 1].kind != ItemKind.APP)) BasicText("SERVICES", style = Ft.Kicker.copy(fontSize = 12.sp))
+                else if (j == 0) BasicText("REEL", style = Ft.Kicker.copy(fontSize = 12.sp))
                 val f = p.focused(0, i)
                 Column(Modifier.fillMaxWidth().lift(f, it.hue, 0.5f)) {
-                    BasicText(it.title, style = Ft.Title.copy(fontSize = 16.sp, color = if (f) Ft.Ink else Ft.InkDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(Ft.InkGhost)) {
+                    BasicText(it.title, style = Ft.Title.copy(fontSize = 16.sp, color = if (f) Ft.Ink else if (it.act != null || it.prototype) Ft.InkDim else Ft.InkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (it.kind == ItemKind.APP) BasicText(it.subtitle.uppercase(), style = Ft.Meta.copy(fontSize = 11.sp, color = if (it.act != null) Ft.Light else Ft.InkFaint), maxLines = 1)
+                    else Box(Modifier.fillMaxWidth().height(2.dp).background(Ft.InkGhost)) {
                         Box(Modifier.fillMaxWidth(0.15f + (seedOf(it.id) % 70) / 100f).fillMaxHeight().background(if (f) Ft.Light else Ft.InkFaint))
                     }
                 }
@@ -173,12 +195,14 @@ fun LiveSpace(p: SpaceProps) {
     val probe = p.c.probe
     val now = rememberMinuteClock()
     Stage {
-        Kicker("LIVE", "What this TV can receive, measured on the device", Modifier.at(SX, SY))
+        Kicker("LIVE", if (p.c.engine.channels.isNotEmpty()) "${p.c.engine.channels.size} channels from your playlists · ${p.c.probe?.inputs?.size ?: 0} TV inputs" else "Your playlists and TV inputs · nothing is simulated", Modifier.at(SX, SY))
+        val (start, vis) = window(p.lane(0), p.focus?.index, 5)
         Column(Modifier.at(SX, 150).width(300.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            p.lane(0).forEachIndexed { i, it ->
+            vis.forEachIndexed { j, it ->
+                val i = start + j
                 val f = p.focused(0, i)
                 Row(Modifier.fillMaxWidth().lift(f, if (it.prototype) 210f else 352f, 0.5f), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (it.prototype) Ft.InkFaint else Ft.LiveRed))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (it.act != null || it.kind == ItemKind.LIVE_SOURCE) Ft.LiveRed else Ft.InkFaint))
                     Spacer(Modifier.width(14.dp))
                     Column {
                         BasicText(it.title, style = Ft.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -193,8 +217,9 @@ fun LiveSpace(p: SpaceProps) {
             BasicText("ON AIR · NOW", style = Ft.Kicker.copy(color = Ft.LiveRed, fontSize = 12.sp))
         }
         Column(Modifier.at(SX, 420).width(380.dp)) {
-            BasicText(probe?.summary ?: "Scanning TV inputs…", style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText("Nothing here is simulated", style = Ft.Meta, maxLines = 1)
+            val cur = p.current
+            BasicText(if (cur.kind == ItemKind.CHANNEL) "NOW ON ${cur.title.uppercase()}" else "TV INPUTS", style = Ft.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(if (cur.kind == ItemKind.CHANNEL) cur.subtitle else (probe?.summary ?: "Scanning TV inputs…"), style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -303,7 +328,7 @@ fun GamesSpace(p: SpaceProps) {
                         .background(Brush.verticalGradient(listOf(Ft.hue(it.hue - 30f, 0.45f, 0.55f), Ft.hue(it.hue - 30f, 0.55f, 0.14f), Color(0xFF060A0E)))),
                 ) {
                     BasicText(
-                        it.title.uppercase(),
+                        it.title.uppercase().take(13),
                         Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer { rotationZ = -90f },
                         style = Ft.Kicker.copy(color = Ft.Ink, fontSize = 16.sp),
                     )
@@ -319,8 +344,14 @@ fun GamesSpace(p: SpaceProps) {
 @Composable
 fun AmbientSpace(p: SpaceProps) {
     Stage {
-        Kicker("AMBIENT", "Choose the light the room returns to when idle", Modifier.at(SX, SY))
-        Row(Modifier.at(SX, 348).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Kicker("AMBIENT", "Scenes for the room when idle · ambient video below", Modifier.at(SX, SY))
+        Row(Modifier.at(SX, 418).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            p.lane(1).forEachIndexed { i, it ->
+                val f = p.focused(1, i)
+                BasicText(it.title.uppercase(), Modifier.lift(f, it.hue, 0.6f), style = Ft.Kicker.copy(fontSize = 12.sp, letterSpacing = 3.sp, color = if (f) Ft.Core else Ft.InkDim), maxLines = 1)
+            }
+        }
+        Row(Modifier.at(SX, 300).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             p.lane(0).forEachIndexed { i, it ->
                 val f = p.focused(0, i)
                 Column(Modifier.width(140.dp).lift(f, it.hue, 1.1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -334,27 +365,41 @@ fun AmbientSpace(p: SpaceProps) {
     }
 }
 
-// ---------- MY SPACE ----------
+// ---------- HOLTE STATION ----------
 
-/** MY SPACE: you, under a single light; four quiet tokens around you. */
+/** HOLTE STATION: your own station, glowing on a phosphor screen; HORIZON opens it and (if paired) tunes it. */
 @Composable
-fun MySpace(p: SpaceProps) {
-    val cur = p.current
+fun HolteSpace(p: SpaceProps) {
+    val e = p.c.engine
+    val h = e.holte
+    val list = p.lane(0)
     Stage {
-        Kicker("MY SPACE", "Local profile · nothing leaves this TV", Modifier.at(SX, SY))
-        Box(Modifier.at(430, 136).size(100.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Ft.hue(275f, 0.25f, 0.95f), Ft.hue(275f, 0.5f, 0.25f), Ft.hue(275f, 0.6f, 0.08f)))))
-        BasicText("You", Modifier.at(380, 244).width(200.dp), style = Ft.Title.copy(textAlign = TextAlign.Center))
-        Row(Modifier.at(SX, 310).width(696.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            p.lane(0).forEachIndexed { i, it ->
+        Kicker("HOLTE STATION", when {
+            !e.holteInstalled -> "Not installed on this TV"
+            h == null -> "Installed · opens at its last channel"
+            else -> "Connected to Holte Station's remote · ${h.channels.size} channels"
+        }, Modifier.at(SX, SY))
+        val (start, vis) = window(list, p.focus?.index, 6)
+        Column(Modifier.at(SX, 140).width(330.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            vis.forEachIndexed { j, it ->
+                val i = start + j
                 val f = p.focused(0, i)
-                Column(Modifier.width(150.dp).lift(f, 275f, 1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BasicText(it.title.uppercase(), style = Ft.Kicker.copy(fontSize = 13.sp, color = if (f) Ft.Light else Ft.InkFaint), maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
-                    BasicText(it.subtitle, style = Ft.Title.copy(fontSize = 19.sp), maxLines = 1)
+                Column(Modifier.fillMaxWidth().lift(f, 32f, 0.5f)) {
+                    BasicText(it.title, style = Ft.Title.copy(fontSize = if (i == 0) 24.sp else 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(it.subtitle, style = Ft.Meta.copy(color = if (f) Color(0xFFFFC890) else Ft.InkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-        BasicText(cur.meta, Modifier.at(SX, 412).width(696.dp), style = Ft.Body.copy(textAlign = TextAlign.Center), maxLines = 1)
+        // Inside the phosphor screen drawn by the atmosphere (0.56w..0.88w, 0.2h..0.64h).
+        Column(Modifier.at(556, 130).width(282.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(if (h?.on == true) (h.no ?: "--") else "HS", style = Ft.Headline.copy(fontSize = 54.sp, color = Color(0xFFFFD9A8)))
+            BasicText(h?.name ?: "Holte Station", style = Ft.Title.copy(color = Color(0xFFFFE6C8), textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(h?.now ?: (if (e.holteInstalled) "Press OK to switch on" else "Not installed"), style = Ft.Meta.copy(color = Color(0xB3FFE6C8), textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        BasicText(
+            if (e.config.holteKey == null) "Channel jumps need Holte Station's 4-digit remote code in horizon.txt" else "Paired · HORIZON can tune Holte Station",
+            Modifier.at(SX, 430).width(696.dp), style = Ft.Meta, maxLines = 1,
+        )
     }
 }
 
@@ -365,9 +410,11 @@ fun MySpace(p: SpaceProps) {
 fun SettingsSpace(p: SpaceProps) {
     val cur = p.current
     Stage {
-        Kicker("SETTINGS", "OK changes the focused setting", Modifier.at(SX, SY))
-        Column(Modifier.at(SX, 150).width(360.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            p.lane(0).forEachIndexed { i, it ->
+        Kicker("SETTINGS", "Sources · motion · idle — OK changes a setting", Modifier.at(SX, SY))
+        val (start, vis) = window(p.lane(0), p.focus?.index, 6)
+        Column(Modifier.at(SX, 140).width(380.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            vis.forEachIndexed { j, it ->
+                val i = start + j
                 val f = p.focused(0, i)
                 Column(Modifier.fillMaxWidth().lift(f, 215f, 0.4f)) {
                     BasicText(it.title, style = Ft.Title, maxLines = 1)
@@ -378,7 +425,9 @@ fun SettingsSpace(p: SpaceProps) {
         Column(Modifier.at(540, 150).width(288.dp)) {
             BasicText(cur.title.uppercase(), style = Ft.Kicker)
             Spacer(Modifier.height(10.dp))
-            BasicText(cur.meta, style = Ft.Body.copy(color = Ft.Ink, fontSize = 19.sp))
+            BasicText(cur.subtitle, style = Ft.Body.copy(color = Ft.Ink, fontSize = 17.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            BasicText(cur.meta, style = Ft.Body.copy(fontSize = 16.sp), maxLines = 4)
         }
     }
 }
