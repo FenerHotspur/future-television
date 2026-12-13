@@ -112,7 +112,9 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
         // Portals stand at the edges of vision, in front of the active wall's margins (the stage never uses them).
         for (id in portals) key("p", id) {
             val hl by animateFloatAsState(if (id in ahead) 1f else 0f, tween(Ft.FOCUS_MS), label = "portal")
-            SpaceLayer(id, camera, c.lite) {
+            // Portals appear once the camera has settled, so a turn shows walls, not clutter.
+            val settle = { val k = camera(); (1f - (abs(k.x - s.space.col) + abs(k.y - s.space.row)) * 3f).coerceIn(0f, 1f) }
+            SpaceLayer(id, camera, c.lite, settle) {
                 Atmosphere(id, c.ambient, 0.35f, animate = false)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f - 0.22f * hl)))
                 val dCol = id.col - s.space.col; val dRow = id.row - s.space.row
@@ -143,7 +145,7 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
  * ±1 = neighbour standing at the edge of vision.
  */
 @Composable
-private fun SpaceLayer(id: SpaceId, camera: () -> Offset, lite: Boolean, content: @Composable () -> Unit) {
+private fun SpaceLayer(id: SpaceId, camera: () -> Offset, lite: Boolean, fade: () -> Float = { 1f }, content: @Composable () -> Unit) {
     val corner = RoundedCornerShape(22.dp)
     Box(
         Modifier.fillMaxSize().graphicsLayer {
@@ -152,15 +154,15 @@ private fun SpaceLayer(id: SpaceId, camera: () -> Offset, lite: Boolean, content
             val dy = id.row - c.y
             val ax = abs(dx); val ay = abs(dy)
             val m = min(1.2f, max(ax, ay))
-            translationX = dx * size.width * 0.5f
-            translationY = dy * size.height * 0.56f
+            translationX = dx * size.width * 0.6f
+            translationY = dy * size.height * 0.66f
             if (!lite) {
                 rotationY = -dx * 50f
                 rotationX = dy * 36f
             }
             val sc = 1f - 0.14f * min(1f, m)
             scaleX = sc; scaleY = sc
-            alpha = (1f - 0.5f * min(ax, ay) - 0.15f * max(0f, m - 1f)).coerceIn(0f, 1f)
+            alpha = (1f - 0.5f * min(ax, ay) - 0.15f * max(0f, m - 1f)).coerceIn(0f, 1f) * fade()
             cameraDistance = 9f * density
             shape = if (m > 0.02f) corner else RectangleShape
             clip = m > 0.02f
