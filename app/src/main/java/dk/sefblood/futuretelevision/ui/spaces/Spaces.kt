@@ -201,7 +201,7 @@ fun LiveSpace(p: SpaceProps) {
 
 // ---------- DISCOVER ----------
 
-private val bodies = listOf(232 to 300, 362 to 222, 482 to 320, 612 to 236, 742 to 306)
+private val bodies = listOf(232 to 306, 362 to 276, 482 to 320, 612 to 222, 742 to 300)
 
 /** DISCOVER: unknown stories as bodies in orbit; the focused one comes close enough to see. */
 @Composable

@@ -63,7 +63,7 @@ fun DrawScope.drawLens(glow: Float, drift: Float) {
     val band = h * 0.16f
     drawRect(Brush.verticalGradient(listOf(Ft.Night, Ft.Deep, Ft.Void)))
     val cont = ContentRepository.titles[0]
-    translate(top = hy - h * 0.64f) { drawHueArt(cont.hue + 196f, 7, drift) } // story seen through the lens, re-lit in the room's blue
+    translate(top = hy - h * 0.64f) { drawHueArt(cont.hue + 196f, 7, drift, reflection = false) } // story seen through the lens, re-lit in the room's blue
     drawRect(Color.Black.copy(alpha = 0.18f))
     val ow = w * 1.9f; val oh = h * 1.25f
     val top = Offset(w / 2f - ow / 2f, hy - band - oh)

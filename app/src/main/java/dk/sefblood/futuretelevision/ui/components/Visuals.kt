@@ -79,7 +79,7 @@ fun HueArt(hue: Float, seed: Int, modifier: Modifier = Modifier) {
     Spacer(modifier.drawWithCache { onDrawBehind { drawHueArt(hue, seed) } })
 }
 
-fun DrawScope.drawHueArt(hue: Float, seed: Int, drift: Float = 0f) {
+fun DrawScope.drawHueArt(hue: Float, seed: Int, drift: Float = 0f, reflection: Boolean = true) {
     val w = size.width; val h = size.height
     val hy = h * (0.6f + (seed % 4) * 0.025f)
     drawRect(Brush.verticalGradient(listOf(Ft.hue(hue, 0.6f, 0.08f), Ft.hue(hue + 8f, 0.55f, 0.28f), Ft.hue(hue + 28f, 0.35f, 0.72f)), endY = hy))
@@ -100,7 +100,7 @@ fun DrawScope.drawHueArt(hue: Float, seed: Int, drift: Float = 0f) {
         drawPath(p, Ft.hue(hue + layer * 6f, 0.5f, if (layer == 0) 0.26f else 0.12f, 0.95f))
     }
     drawRect(Brush.verticalGradient(listOf(Ft.hue(hue, 0.55f, 0.1f), Ft.hue(hue, 0.6f, 0.03f)), startY = hy, endY = h), Offset(0f, hy), Size(w, h - hy))
-    for (i in 1..6) {
+    if (reflection) for (i in 1..6) {
         val y = hy + (h - hy) * i / 7f; val half = w * 0.12f / (1f + i * 0.5f)
         drawLine(Ft.hue(hue + 30f, 0.2f, 1f, 0.45f / i), Offset(sx - half, y), Offset(sx + half, y), 2f)
     }

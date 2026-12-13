@@ -88,20 +88,6 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
 
         GlobalBackdrop(camera, c.lite)
 
-        for (id in portals) key("p", id) {
-            val hl by animateFloatAsState(if (id in ahead) 1f else 0f, tween(Ft.FOCUS_MS), label = "portal")
-            SpaceLayer(id, camera, c.lite) {
-                Atmosphere(id, c.ambient, 0.35f, animate = false)
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f - 0.22f * hl)))
-                val dCol = id.col - s.space.col; val dRow = id.row - s.space.row
-                when {
-                    dCol > 0 -> PortalLabel(id, c.portalHint(id), Alignment.CenterStart, true, hl)
-                    dCol < 0 -> PortalLabel(id, c.portalHint(id), Alignment.CenterEnd, true, hl)
-                    dRow < 0 -> PortalLabel(id, c.portalHint(id), Alignment.BottomCenter, false, hl)
-                    else -> PortalLabel(id, c.portalHint(id), Alignment.TopCenter, false, hl)
-                }
-            }
-        }
         for (id in fullSet) key("f", id) {
             val spaceSpec = c.spec(id)
             val focus = if (id == s.space) HorizonNav.clamp(s.focus, spaceSpec) else null
@@ -123,6 +109,21 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
             }
         }
 
+        // Portals stand at the edges of vision, in front of the active wall's margins (the stage never uses them).
+        for (id in portals) key("p", id) {
+            val hl by animateFloatAsState(if (id in ahead) 1f else 0f, tween(Ft.FOCUS_MS), label = "portal")
+            SpaceLayer(id, camera, c.lite) {
+                Atmosphere(id, c.ambient, 0.35f, animate = false)
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f - 0.22f * hl)))
+                val dCol = id.col - s.space.col; val dRow = id.row - s.space.row
+                when {
+                    dCol > 0 -> PortalLabel(id, c.portalHint(id), Alignment.CenterStart, true, hl)
+                    dCol < 0 -> PortalLabel(id, c.portalHint(id), Alignment.CenterEnd, true, hl)
+                    dRow < 0 -> PortalLabel(id, c.portalHint(id), Alignment.BottomCenter, false, hl)
+                    else -> PortalLabel(id, c.portalHint(id), Alignment.TopCenter, false, hl)
+                }
+            }
+        }
         val item = HorizonNav.itemAt(spec, s.focus)
         val now = rememberMinuteClock()
         if (!s.idle) {

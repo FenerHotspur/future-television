@@ -95,7 +95,7 @@ object ContentRepository {
         SpaceId.GAMES -> SpaceSpec(
             id, Axis.ROWS, listOf(
                 Lane("spines", listOf(
-                    Item("g1", "Installed games", "Games on this TV", "Reads launchable games — Phase 4", 150f, ItemKind.GAME),
+                    Item("g1", "Installed", "Games on this TV", "Reads launchable games — Phase 4", 150f, ItemKind.GAME),
                     Item("g2", "Retro", "Emulators if installed", "Detects RetroArch etc. — Phase 4", 40f, ItemKind.GAME),
                     Item("g3", "Cloud", "Streamed games", "PROTOTYPE — needs a cloud gaming service", 205f, ItemKind.GAME),
                     Item("g4", "Console", "PlayStation / Xbox via HDMI", "Switches TV input — via LIVE", 262f, ItemKind.GAME),
