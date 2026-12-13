@@ -65,8 +65,7 @@ object Plex {
     }
 
     /** Step 2: poll until the user has linked; returns the user token or null. */
-    fun checkPin(cid: String, id: Long): String? =
-        JSONObject(Http.request("https://plex.tv/api/v2/pins/$id", headers(cid))).optString("authToken").ifBlank { null }
+    fun checkPin(cid: String, id: Long): String? = PlexParse.authToken(Http.request("https://plex.tv/api/v2/pins/$id", headers(cid)))
 
     /** Step 3: find an owned server and a connection that answers from this TV (local first). */
     fun findServer(cid: String, userToken: String): Triple<String, String, String>? {
@@ -117,6 +116,12 @@ data class PlayTarget(val rk: String, val title: String, val part: String?, val 
 
 /** Pure JSON parsing (unit-tested). */
 object PlexParse {
+    /** JSON null must not become the string "null" (that was a real bug found on the TV). */
+    fun authToken(json: String): String? {
+        val o = JSONObject(json)
+        return if (o.isNull("authToken")) null else o.optString("authToken").ifBlank { null }
+    }
+
     private fun container(json: String) = JSONObject(json).getJSONObject("MediaContainer")
 
     fun sections(json: String): List<PlexSection> {
