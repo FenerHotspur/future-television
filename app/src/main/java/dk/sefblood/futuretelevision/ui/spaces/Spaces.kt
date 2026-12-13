@@ -43,6 +43,8 @@ import dk.sefblood.futuretelevision.domain.Item
 import dk.sefblood.futuretelevision.domain.ItemKind
 import dk.sefblood.futuretelevision.ui.components.AmbientScene
 import dk.sefblood.futuretelevision.ui.components.HueArt
+import dk.sefblood.futuretelevision.ui.components.RemoteImage
+import androidx.compose.foundation.layout.padding
 import dk.sefblood.futuretelevision.ui.components.lift
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -428,6 +430,123 @@ fun SettingsSpace(p: SpaceProps) {
             BasicText(cur.subtitle, style = Ft.Body.copy(color = Ft.Ink, fontSize = 17.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(8.dp))
             BasicText(cur.meta, style = Ft.Body.copy(fontSize = 16.sp), maxLines = 4)
+        }
+    }
+}
+
+// ---------- PLEX ----------
+
+/** PLEX: your server as a screening vault — sections, titles, and the poster of what you are about to play. */
+@Composable
+fun PlexSpace(p: SpaceProps) {
+    val px = p.c.engine.plex
+    Stage {
+        if (px == null) {
+            Kicker("PLEX", "Not linked · uses Plex's own sign-in", Modifier.at(SX, SY))
+            val code = p.c.plexLink
+            Column(Modifier.at(SX, 150).width(696.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(if (code != null) "ENTER THIS CODE AT PLEX.TV/LINK" else "LINK YOUR PLEX MEDIA SERVER", style = Ft.Kicker.copy(color = Color(0xFFFFC86A)))
+                Spacer(Modifier.height(12.dp))
+                BasicText(code ?: "OK", Modifier.lift(p.focused(0, 0), 38f, 1.2f), style = Ft.Headline.copy(fontSize = if (code != null) 88.sp else 56.sp, letterSpacing = 12.sp, color = Ft.Core))
+                Spacer(Modifier.height(14.dp))
+                BasicText(if (code != null) "Waiting for plex.tv … HORIZON finds your server by itself" else "Press OK to get a code. Nothing to type on the TV.", style = Ft.Body.copy(textAlign = TextAlign.Center))
+            }
+            return@Stage
+        }
+        Kicker("PLEX", "${px.server} · ${px.items.values.sumOf { it.size }} titles · ${px.onDeck.size} to continue", Modifier.at(SX, SY))
+        val secs = p.lane(0)
+        val titles = p.lane(1)
+        val (s0, sv) = window(secs, p.focus?.takeIf { it.lane == 0 }?.index ?: p.c.plexSection, 7)
+        Column(Modifier.at(SX, 140).width(160.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            sv.forEachIndexed { j, it ->
+                val i = s0 + j
+                val f = p.focused(0, i); val sel = i == p.c.plexSection
+                Column(Modifier.fillMaxWidth().lift(f, 38f, 0.4f)) {
+                    BasicText(it.title, style = Ft.Title.copy(fontSize = 17.sp, color = if (sel) Color(0xFFFFD9A0) else Ft.InkDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(it.subtitle, style = Ft.Meta.copy(fontSize = 12.sp), maxLines = 1)
+                }
+            }
+        }
+        val (t0, tv) = window(titles, p.focus?.takeIf { it.lane == 1 }?.index ?: 0, 8)
+        Column(Modifier.at(312, 140).width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tv.forEachIndexed { j, it ->
+                val i = t0 + j
+                val f = p.focused(1, i)
+                Column(Modifier.fillMaxWidth().lift(f, 38f, 0.4f)) {
+                    BasicText(it.title, style = Ft.Title.copy(fontSize = 17.sp, color = if (f) Ft.Ink else Ft.InkDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(it.subtitle, style = Ft.Meta.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        val cur = if (p.focus?.lane == 1) p.current else titles.first()
+        val meta = px.find(cur.id.removePrefix("plex:"))
+        Box(Modifier.at(650, 124).width(178.dp).height(267.dp).clip(RoundedCornerShape(4.dp))) {
+            RemoteImage(px.poster(meta?.thumb), cur.hue, seedOf(cur.id), Modifier.fillMaxSize())
+        }
+        Column(Modifier.at(620, 398).width(208.dp), horizontalAlignment = Alignment.End) {
+            BasicText(cur.title, style = Ft.Title.copy(fontSize = 18.sp, textAlign = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(cur.meta.ifBlank { cur.subtitle }, style = Ft.Meta.copy(fontSize = 12.sp, textAlign = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (meta != null && meta.offset > 0 && meta.duration > 0) Box(Modifier.padding(top = 6.dp).width(120.dp).height(2.dp).background(Ft.InkGhost)) {
+                Box(Modifier.fillMaxWidth(meta.offset.toFloat() / meta.duration).fillMaxHeight().background(Color(0xFFFFC86A)))
+            }
+        }
+    }
+}
+
+// ---------- VHS STORE ----------
+
+/** VHS STORE: your Plex films as tapes on the shelves of a late-night rental store, aisle by genre. */
+@Composable
+fun VhsSpace(p: SpaceProps) {
+    val px = p.c.engine.plex
+    val neon = Color(0xFFFF3B4E)
+    Stage {
+        Kicker("VHS STORE", if (px == null) "Link Plex to fill the shelves" else "${px.movies.size} tapes · open late", Modifier.at(SX, SY))
+        BasicText("VIDEO STORE", Modifier.at(380, 86).width(300.dp), style = Ft.Kicker.copy(fontSize = 22.sp, letterSpacing = 10.sp, color = neon, textAlign = TextAlign.Center))
+        val aisles = p.lane(0)
+        val (a0, av) = window(aisles, p.focus?.takeIf { it.lane == 0 }?.index ?: p.c.vhsAisle, 6)
+        Row(Modifier.at(SX, 132).width(696.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            av.forEachIndexed { j, it ->
+                val i = a0 + j
+                val f = p.focused(0, i); val sel = i == p.c.vhsAisle
+                BasicText(
+                    if (it.id == "vhs_holte") "HOLTE STATION ▸" else it.title.uppercase(), Modifier.lift(f, 355f, 0.6f),
+                    style = Ft.Kicker.copy(fontSize = 12.sp, letterSpacing = 3.sp, color = if (f) Ft.Core else if (sel) neon else Ft.InkDim), maxLines = 1,
+                )
+            }
+        }
+        if (aisles.size == 2 && px == null) {
+            BasicText(p.c.plexLink?.let { "Plex code: $it · enter at plex.tv/link" } ?: "Press OK on the first item to link Plex", Modifier.at(SX, 300).width(696.dp), style = Ft.Body.copy(textAlign = TextAlign.Center))
+            return@Stage
+        }
+        val tapes = if (p.spec.lanes.size > 1) p.lane(1) else emptyList()
+        val tf = p.focus?.takeIf { it.lane == 1 }?.index
+        val (t0, tv) = window(tapes, tf ?: 0, 18)
+        Row(Modifier.at(SX + 8, 161).width(680.dp).height(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+            tv.forEachIndexed { j, it ->
+                val i = t0 + j
+                val f = p.focused(1, i)
+                Box(
+                    Modifier.width(28.dp).height((104 + (seedOf(it.id) % 3) * 6).dp)
+                        .graphicsLayer { translationY = if (f) -18.dp.toPx() else 0f }
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Brush.horizontalGradient(listOf(Ft.hue(it.hue, 0.6f, if (f) 0.85f else 0.45f), Ft.hue(it.hue, 0.6f, if (f) 0.55f else 0.25f)))),
+                ) {
+                    BasicText(it.title.uppercase().take(18), Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer { rotationZ = -90f },
+                        style = Ft.Kicker.copy(fontSize = 9.sp, letterSpacing = 1.sp, color = Ft.Ink.copy(alpha = if (f) 1f else 0.7f)), maxLines = 1)
+                }
+            }
+        }
+        val cur = tapes.getOrNull(tf ?: 0) ?: return@Stage
+        val meta = px?.find(cur.id.removePrefix("plex:"))
+        Box(Modifier.at(SX, 288).width(96.dp).height(144.dp).clip(RoundedCornerShape(3.dp))) {
+            RemoteImage(px?.poster(meta?.thumb, 200, 300), cur.hue, seedOf(cur.id), Modifier.fillMaxSize())
+        }
+        Column(Modifier.at(SX + 116, 300).width(560.dp)) {
+            BasicText(if (tf != null) "ON THE COUNTER" else "TOP OF THE SHELF", style = Ft.Kicker.copy(fontSize = 12.sp, color = neon))
+            BasicText(cur.title, style = Ft.Headline.copy(fontSize = 32.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(listOf(cur.subtitle, cur.meta).filter { it.isNotBlank() }.joinToString(" · "), style = Ft.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(meta?.summary ?: "", style = Ft.Meta.copy(fontSize = 13.sp, letterSpacing = 0.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

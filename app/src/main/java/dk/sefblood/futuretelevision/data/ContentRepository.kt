@@ -21,6 +21,9 @@ data class SpaceInputs(
     val ambient: String,
     val probe: LiveProbe?,
     val engine: EngineData = EngineData(),
+    val plexSection: Int = 0,
+    val vhsAisle: Int = 0,
+    val plexLink: String? = null,
 )
 
 data class AmbientScene(val id: String, val name: String, val hue: Float, val mood: String)
@@ -58,6 +61,7 @@ object ContentRepository {
 
     private fun server(s: ServerItem, e: EngineData, hue: Float): Item {
         val pkg = e.firstInstalled(if (s.source == "Plex") Catalog.PLEX else Catalog.JELLYFIN)
+        if (s.rk != null) return Item(s.id, s.title, s.subtitle, "Plex · plays in HORIZON", hue, ItemKind.TITLE, prototype = false, act = Act.PlexPlay(s.rk))
         return Item(s.id, s.title, s.subtitle, "${s.source}${if (pkg == null) " · app not installed" else ""}", hue, ItemKind.TITLE, prototype = false, act = pkg?.let { Act.LaunchApp(it) })
     }
 
@@ -129,7 +133,11 @@ object ContentRepository {
             }
             SpaceId.LIBRARY -> {
                 fun orEmpty(l: List<Item>, what: String, hint: String) = l.ifEmpty { listOf(Item("empty_$what", "Nothing here yet", hint, kind = ItemKind.INFO, actionable = false, prototype = false)) }
-                val sources = listOf(holteItem(e)) + (e.serverResume + e.serverRecent).distinctBy { it.id }.take(6).map { server(it, e, 40f) }
+                val sources = listOf(
+                    holteItem(e),
+                    Item("lib_plex", "Plex", e.plex?.server ?: "Not linked yet", "Opens PLEX", 38f, ItemKind.SHORTCUT, prototype = false, target = SpaceId.PLEX),
+                    Item("lib_vhs", "VHS Store", "${e.plex?.movies?.size ?: 0} tapes", "Opens the VHS STORE", 355f, ItemKind.SHORTCUT, prototype = false, target = SpaceId.VHS),
+                ) + (e.serverResume + e.serverRecent).distinctBy { it.id }.take(6).map { server(it, e, 40f) }
                 SpaceSpec(id, Axis.COLUMNS, listOf(
                     Lane("Continue", orEmpty(c.history.take(8), "hist", "What you play appears here")),
                     Lane("Favorites", orEmpty(c.favorites.take(8), "fav", "MENU → Favorite on anything")),
@@ -164,6 +172,35 @@ object ContentRepository {
                 } ?: emptyList()
                 SpaceSpec(id, Axis.COLUMNS, listOf(Lane("holte", listOf(open) + chans)))
             }
+            SpaceId.PLEX -> {
+                val px = e.plex
+                if (px == null) SpaceSpec(id, Axis.COLUMNS, listOf(Lane("link", listOf(linkItem(c)))))
+                else {
+                    val secs = buildList {
+                        add("Continue" to px.onDeck); add("Recently added" to px.recent)
+                        px.sections.forEach { s -> add(s.title to px.items[s.key].orEmpty()) }
+                        if (px.collections.isNotEmpty()) add("Collections" to px.collections)
+                    }
+                    val sel = c.plexSection.coerceIn(0, secs.lastIndex)
+                    val lane0 = secs.mapIndexed { i, (t, l) -> Item("px_sec_$i", t, "${l.size} titles", px.server, 38f, ItemKind.INFO, prototype = false) }
+                    val lane1 = secs[sel].second.map { plexItem(it) }.ifEmpty { listOf(Item("px_empty", "Nothing here", "This section is empty", kind = ItemKind.INFO, actionable = false, prototype = false)) }
+                    SpaceSpec(id, Axis.COLUMNS, listOf(Lane("sections", lane0), Lane(secs[sel].first, lane1)))
+                }
+            }
+            SpaceId.VHS -> {
+                val px = e.plex
+                val holteVhs = Item("vhs_holte", "Holte Station's VHS Video Store", if (e.holteInstalled) "Opens the store inside Holte Station" else "Holte Station not installed", if (e.config.holteKey != null) "Paired · opens the store directly" else "Needs the Holte Station remote code to open the store directly", 355f, ItemKind.SHORTCUT, prototype = false, act = if (e.holteInstalled) Act.VhsInHolte else null)
+                if (px == null) SpaceSpec(id, Axis.ROWS, listOf(Lane("aisles", listOf(linkItem(c), holteVhs))))
+                else {
+                    val movies = px.movies
+                    val genres = listOf("All tapes") + movies.flatMap { it.genres }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(7).map { it.key }
+                    val sel = c.vhsAisle.coerceIn(0, genres.lastIndex)
+                    val aisle = if (sel == 0) movies else movies.filter { genres[sel] in it.genres }
+                    val lane0 = genres.mapIndexed { i, g -> Item("vhs_g_$i", g, "${if (i == 0) movies.size else movies.count { g in it.genres }} tapes", "Aisle", 355f, ItemKind.INFO, prototype = false) } + holteVhs
+                    val tapes = aisle.map { plexItem(it) }.ifEmpty { listOf(Item("vhs_empty", "Empty shelf", "No films in this aisle", kind = ItemKind.INFO, actionable = false, prototype = false)) }
+                    SpaceSpec(id, Axis.ROWS, listOf(Lane("aisles", lane0), Lane("tapes", tapes)))
+                }
+            }
             SpaceId.SETTINGS -> SpaceSpec(
                 id, Axis.COLUMNS, listOf(
                     Lane("settings", listOf(
@@ -180,6 +217,18 @@ object ContentRepository {
             )
         }
     }
+
+    fun plexItem(m: dk.sefblood.futuretelevision.engine.PlexMeta): Item = Item(
+        "plex:${m.rk}", m.title, m.sub,
+        listOfNotNull(m.genres.take(2).joinToString(" · ").ifBlank { null }, if (m.offset > 0 && m.duration > 0) "${(m.offset * 100 / m.duration)}% watched" else null).joinToString(" · "),
+        (m.rk.hashCode().mod(360)).toFloat(), ItemKind.TITLE, prototype = false, act = Act.PlexPlay(m.rk),
+    )
+
+    fun linkItem(c: SpaceInputs) = Item(
+        "px_link", if (c.plexLink != null) "Code ${c.plexLink}" else "Link your Plex server",
+        if (c.plexLink != null) "Go to plex.tv/link and enter the code" else "Press OK to get a code — no typing on the TV",
+        "Uses Plex's own sign-in (plex.tv/link). The token stays on this TV.", 38f, ItemKind.SHORTCUT, prototype = false, act = Act.PlexLink,
+    )
 
     fun statusWord(a: Avail) = when (a) {
         Avail.READY -> "Connected"; Avail.NOT_INSTALLED -> "Not installed"; Avail.NOT_CONFIGURED -> "Not configured"

@@ -41,6 +41,8 @@ import dk.sefblood.futuretelevision.ui.spaces.GamesSpace
 import dk.sefblood.futuretelevision.ui.spaces.LibrarySpace
 import dk.sefblood.futuretelevision.ui.spaces.LiveSpace
 import dk.sefblood.futuretelevision.ui.spaces.HolteSpace
+import dk.sefblood.futuretelevision.ui.spaces.PlexSpace
+import dk.sefblood.futuretelevision.ui.spaces.VhsSpace
 import dk.sefblood.futuretelevision.ui.spaces.NowSpace
 import dk.sefblood.futuretelevision.ui.spaces.SettingsSpace
 import dk.sefblood.futuretelevision.ui.spaces.SpaceProps
@@ -105,6 +107,8 @@ fun HorizonScreen(c: HorizonController, previewCamera: Offset? = null, previewFu
                     SpaceId.AMBIENT -> AmbientSpace(props)
                     SpaceId.HOLTE -> HolteSpace(props)
                     SpaceId.SETTINGS -> SettingsSpace(props)
+                    SpaceId.PLEX -> PlexSpace(props)
+                    SpaceId.VHS -> VhsSpace(props)
                 }
             }
         }

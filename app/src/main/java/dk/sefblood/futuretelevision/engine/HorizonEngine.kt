@@ -70,13 +70,19 @@ class HorizonEngine(context: Context) {
         if (cfg.xmltv.isNotEmpty() || cfg.xtream.isNotEmpty()) st += SourceStatus("epg", "Programme guide", if (epg.isEmpty()) Avail.UNREACHABLE else Avail.READY, "${epg.size} programmes")
 
         val resume = ArrayList<ServerItem>(); val recent = ArrayList<ServerItem>()
-        cfg.plex?.let { p ->
-            val ok = guard("plex-api", "Plex server") {
-                resume += PlexXml.items(fetch("${p.url}/library/onDeck?X-Plex-Token=${p.token}", 2_000_000))
-                recent += PlexXml.items(fetch("${p.url}/library/recentlyAdded?X-Plex-Token=${p.token}&X-Plex-Container-Size=12", 2_000_000))
-            }
-            if (ok != null) st += SourceStatus("plex-api", "Plex server", Avail.READY, "On deck ${resume.count { it.source == "Plex" }}")
-        } ?: run { st += SourceStatus("plex-api", "Plex server", Avail.NOT_CONFIGURED, "Add plex <url> <token>") }
+        // Plex: linked account (plex.tv PIN) first, else a manual "plex <url> <token>" line.
+        val acct = PlexAccount.load(ctx)
+        val plexSrc = when {
+            acct.linked -> Triple(acct.serverName ?: "Plex", acct.base!!, acct.serverToken!!)
+            cfg.plex != null -> Triple("Plex", cfg.plex.url, cfg.plex.token)
+            else -> null
+        }
+        val plex = plexSrc?.let { (n, b, t) -> guard("plex-api", "Plex server") { Plex.library(b, t, acct.clientId, n) } }
+        if (plex != null) {
+            st += SourceStatus("plex-api", "Plex · ${plex.server}", Avail.READY, "${plex.items.values.sumOf { it.size }} titles · ${plex.onDeck.size} on deck")
+            resume += plex.onDeck.map { ServerItem("Plex", "plex:${it.rk}", it.title, it.sub, it.rk) }
+            recent += plex.recent.map { ServerItem("Plex", "plex:${it.rk}", it.title, it.sub, it.rk) }
+        } else if (plexSrc == null) st += SourceStatus("plex-api", "Plex server", Avail.NOT_CONFIGURED, "Open PLEX and link with a code")
         cfg.jellyfin?.let { j ->
             val ok = guard("jelly-api", "Jellyfin server") {
                 val r = JSONObject(fetch("${j.url}/Users/${j.user}/Items/Resume?api_key=${j.token}&Limit=12", 2_000_000)).optJSONArray("Items")
@@ -86,7 +92,7 @@ class HorizonEngine(context: Context) {
             if (ok != null) st += SourceStatus("jelly-api", "Jellyfin server", Avail.READY, "Connected")
         } ?: run { st += SourceStatus("jelly-api", "Jellyfin server", Avail.NOT_CONFIGURED, "Add jellyfin <url> <key> <user>") }
 
-        EngineData(st, apps, holteInstalled, holte, channels, epg, resume, recent, cfg, configFile.absolutePath, loaded = true)
+        EngineData(st, apps, holteInstalled, holte, channels, epg, resume, recent, cfg, configFile.absolutePath, plex, loaded = true)
     }
 
     private fun jellyItems(a: JSONArray?): List<ServerItem> {

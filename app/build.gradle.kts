@@ -14,8 +14,8 @@ android {
         applicationId = "dk.sefblood.futuretelevision"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3-horizon"
+        versionCode = 4
+        versionName = "0.4-horizon"
     }
     buildTypes {
         release {
@@ -41,5 +41,9 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }

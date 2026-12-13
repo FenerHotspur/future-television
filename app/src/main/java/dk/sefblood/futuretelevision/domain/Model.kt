@@ -13,7 +13,10 @@ enum class SpaceId(val title: String, val tagline: String, val col: Int, val row
     LIVE("LIVE", "Happening right now", 2, 1, 352f),
     HOLTE("HOLTE STATION", "Your own television station", 0, 2, 32f),
     LIBRARY("LIBRARY", "Everything you kept", 1, 2, 40f),
-    SETTINGS("SETTINGS", "System & preferences", 2, 2, 212f);
+    SETTINGS("SETTINGS", "System & preferences", 2, 2, 212f),
+    // Beyond the 3×3 room: reached by walking left from WATCH and from HOLTE STATION.
+    PLEX("PLEX", "Your own film and series server", -1, 1, 38f),
+    VHS("VHS STORE", "The video rental store", -1, 2, 355f);
 
     fun neighbor(d: Dir): SpaceId? = entries.firstOrNull { it.col == col + d.dc && it.row == row + d.dr }
 }
@@ -26,6 +29,9 @@ sealed interface Act {
     data class PlayUrl(val url: String) : Act
     data class YouTube(val query: String) : Act
     data class Holte(val channelNo: String? = null) : Act
+    data class PlexPlay(val ratingKey: String) : Act
+    data object PlexLink : Act
+    data object VhsInHolte : Act
 }
 
 data class Item(

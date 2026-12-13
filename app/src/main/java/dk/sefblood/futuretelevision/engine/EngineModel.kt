@@ -17,7 +17,7 @@ data class HolteChannel(val no: String, val name: String)
 data class HolteState(val on: Boolean, val no: String?, val name: String?, val now: String?, val channels: List<HolteChannel>)
 
 /** An item read from a media server (Plex / Jellyfin). */
-data class ServerItem(val source: String, val id: String, val title: String, val subtitle: String)
+data class ServerItem(val source: String, val id: String, val title: String, val subtitle: String, val rk: String? = null)
 
 data class Xtream(val host: String, val user: String, val pass: String) {
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
@@ -47,6 +47,7 @@ data class EngineData(
     val serverRecent: List<ServerItem> = emptyList(),
     val config: HorizonConfig = HorizonConfig(),
     val configPath: String = "",
+    val plex: PlexLib? = null,
     val loaded: Boolean = false,
 ) {
     fun installed(pkg: String) = apps.any { it.pkg == pkg }

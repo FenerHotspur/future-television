@@ -47,16 +47,16 @@ import java.util.Locale
 @Composable
 fun BoxScope.Compass(space: SpaceId, camX: () -> Float, camY: () -> Float) {
     Row(Modifier.align(Alignment.TopEnd).padding(end = 196.dp, top = 86.dp), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(26.dp)) {
-            val step = size.width / 2f
-            for (r in 0..2) for (c in 0..2) {
-                val near = (kotlin.math.abs(c - space.col) + kotlin.math.abs(r - space.row)) == 1
-                drawCircle(Ft.Ink.copy(alpha = if (near) 0.35f else 0.12f), 1.6.dp.toPx(), Offset(c * step, r * step))
+        Canvas(Modifier.size(44.dp, 26.dp)) {
+            val step = size.height / 2f
+            for (s in SpaceId.entries) {
+                val near = (kotlin.math.abs(s.col - space.col) + kotlin.math.abs(s.row - space.row)) == 1
+                drawCircle(Ft.Ink.copy(alpha = if (near) 0.35f else 0.12f), 1.6.dp.toPx(), Offset((s.col + 1) * step, s.row * step))
             }
-            val p = Offset(camX() * step, camY() * step)
+            val p = Offset((camX() + 1f) * step, camY() * step)
             drawCircle(Brush.radialGradient(listOf(Ft.Light.copy(alpha = 0.6f), Color.Transparent), p, 8.dp.toPx()), 8.dp.toPx(), p)
             drawCircle(Ft.Core, 2.8.dp.toPx(), p)
-            drawCircle(Ft.Light.copy(alpha = 0.25f), size.width * 0.72f, center, style = Stroke(1f))
+            drawCircle(Ft.Light.copy(alpha = 0.25f), size.height * 0.9f, Offset(size.width * 0.62f, size.height / 2f), style = Stroke(1f))
         }
     }
 }

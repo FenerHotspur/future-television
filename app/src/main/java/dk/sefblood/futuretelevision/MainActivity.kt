@@ -24,9 +24,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val t0 = SystemClock.uptimeMillis()
         super.onCreate(savedInstanceState)
-        controller = HorizonController(this) { i ->
+        controller = HorizonController(this, { i ->
             try { startActivity(i); true } catch (e: Exception) { Log.w("FT_LAUNCH", "launch failed", e); false }
-        }
+        }, { lastRefresh = 0L; refresh() })
         intent?.getLongExtra("ft_idle_ms", 0L)?.takeIf { it > 0 }?.let { controller.idleMs = it }
         setContent { HorizonScreen(controller) }
         window.decorView.post { Log.i("FT_PERF", "first frame posted ${SystemClock.uptimeMillis() - t0} ms") }
@@ -43,6 +43,10 @@ class MainActivity : ComponentActivity() {
         val now = SystemClock.uptimeMillis()
         if (now - lastRefresh < 20_000 && controller.engine.loaded) return
         lastRefresh = now
+        refresh()
+    }
+
+    private fun refresh() {
         lifecycleScope.launch {
             val data = try { engine.load() } catch (t: Throwable) { Log.w("FT_ENGINE", "load failed", t); null }
             if (data != null) controller.engine = data

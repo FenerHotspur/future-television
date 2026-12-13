@@ -50,6 +50,8 @@ fun Atmosphere(id: SpaceId, ambientScene: String, lensGlow: Float, animate: Bool
             SpaceId.LIBRARY -> drawArchive()
             SpaceId.GAMES -> drawArena()
             SpaceId.HOLTE -> drawStation()
+            SpaceId.PLEX -> drawVault()
+            SpaceId.VHS -> drawVideoStore()
             SpaceId.SETTINGS -> drawCalmPlane()
             SpaceId.AMBIENT -> Unit
         }
@@ -191,6 +193,31 @@ fun DrawScope.drawStation() {
     var y = t + 3f
     while (y < t + sh) { drawLine(Color(0x14000000), Offset(l + 6f, y), Offset(l + sw - 6f, y), 1.5f); y += 4.dp.toPx() }
     softEllipse(Offset(w / 2f, h * 0.86f), w * 0.4f, h * 0.06f, Color(0x22FFB060))
+}
+
+/** PLEX: a private screening vault; warm light falling on a wall of your own films. */
+fun DrawScope.drawVault() {
+    val w = size.width; val h = size.height
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF0F0B05), Ft.Void)))
+    softEllipse(Offset(w * 0.76f, h * 0.42f), w * 0.34f, h * 0.5f, Color(0x2EFFB547))
+    for (i in 0..7) {
+        val x = w * (0.08f + i * 0.12f)
+        drawLine(Color(0x0FFFD9A0), Offset(x, h * 0.12f), Offset(x, h * 0.88f), 1f)
+    }
+    softEllipse(Offset(w / 2f, h * 0.9f), w * 0.5f, h * 0.05f, Color(0x22FFB547))
+}
+
+/** VHS STORE: shelves of a late-night rental store under a red neon sign. */
+fun DrawScope.drawVideoStore() {
+    val w = size.width; val h = size.height
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF14070A), Color(0xFF0A0506))))
+    softEllipse(Offset(w * 0.5f, h * 0.06f), w * 0.4f, h * 0.12f, Color(0x55E3132B))
+    for (k in 0..1) {
+        val y = h * (0.52f + k * 0.28f)
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF3A2414), Color(0xFF1C1109)), startY = y, endY = y + h * 0.035f), Offset(w * 0.06f, y), Size(w * 0.88f, h * 0.035f))
+        drawRect(Color(0x66000000), Offset(w * 0.06f, y + h * 0.035f), Size(w * 0.88f, h * 0.02f))
+    }
+    softEllipse(Offset(w * 0.5f, h * 0.55f), w * 0.5f, h * 0.3f, Color(0x14FF6070))
 }
 
 /** SETTINGS: a calm plane with two hairlines; nothing competes with the words. */
