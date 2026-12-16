@@ -18,3 +18,9 @@ BACK always goes one level up (overlay → space → NOW → exit). MENU opens a
 ## Build / test
 `scripts\run_all.bat` → builds, runs unit tests, installs on the Thomson TV and writes screenshots + `test\test_log.txt`.
 Package: `dk.sefblood.futuretelevision`
+
+## Handover documentation
+Start with **AI_HANDOVER.md**. Also: PROJECT_STATUS.md · ARCHITECTURE.md · BUILD_INSTRUCTIONS.md · TESTING.md · DEVELOPMENT_GUIDE.md · ROADMAP.md · CHANGELOG.md · CONTRIBUTING.md.
+
+Licence: all rights reserved by the owner (FenerHotspur) unless a file says otherwise. Private repository.
+
