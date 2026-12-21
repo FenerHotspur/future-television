@@ -22,5 +22,5 @@ Package: `dk.sefblood.futuretelevision`
 ## Handover documentation
 Start with **AI_HANDOVER.md**. Also: PROJECT_STATUS.md · ARCHITECTURE.md · BUILD_INSTRUCTIONS.md · TESTING.md · DEVELOPMENT_GUIDE.md · ROADMAP.md · CHANGELOG.md · CONTRIBUTING.md.
 
-Licence: all rights reserved by the owner (FenerHotspur) unless a file says otherwise. Private repository.
+Licence: all rights reserved by the owner (FenerHotspur) unless a file says otherwise. Public repository.
 
